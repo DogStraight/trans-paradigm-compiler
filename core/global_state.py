@@ -77,6 +77,14 @@ TRACKED: dict[str, tuple[str, str]] = {
     # 派生缓存（纯函数键控，清空即安全）
     "parser._production._prod_feat_cache": ("clear", "生产式特征缓存（键 = 规则名::production）"),
     "renderer.doc._LAYOUT_CACHE": ("clear", "per-layout 记忆化（layout 入口亦清，双保险）"),
+    "core.define.Node._children_cache": (
+        "clear",
+        "冻结期 children 缓存（精化/分析窗口开始清、结束释放）",
+    ),
+    "core.define.Node._children_cache_enabled": (
+        "deepcopy",
+        "冻结期缓存窗口开关（异常路径兜底还原为 False）",
+    ),
     # 跨插件共享上下文（每次运行重设 rules/mapping_cfg）
     "transform.engine.AstTransformer._shared_ctx": ("clear", "插件共享上下文（rules/mapping_cfg）"),
     # 递归深度计数器：异常路径漏减会残留 → 后续测试误判"超深"（典型幽灵来源）

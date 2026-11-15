@@ -19,7 +19,12 @@ Doc: analyzer/semantic_checks.md（跨文件语义检查）
 
 import os
 
-from core.define import GrammarRulesRegister, DEFAULT_RULES_DIR, DEFAULT_EXT_DIRS
+from core.define import (
+    GrammarRulesRegister,
+    DEFAULT_RULES_DIR,
+    DEFAULT_EXT_DIRS,
+    Node,
+)
 from core._protocol import CTX_ANALYZED_FILE, CTX_INSTANTIATION_SITES, CTX_MACRO_INVOCATIONS
 
 from analyzer.structure import (
@@ -124,6 +129,9 @@ class ProjectChecker:
         四阶段各走一个方法：`_prepare_run`（归一化 + 重置本次运行状态）→
         `_discover_all`（递归发现 + parse）→ `_elaborate`（精化产物）→ `_analyze_all`
         （postpass）→ `_collect_files`（两阶段诊断汇总）。
+
+        精化 + 语义分析窗口启用**冻结期 children 缓存**（块 3b）：两阶段插件按契约
+        只读 AST（不得改 children）；解析/transform 阶段缓存禁用（那两阶段会改树）。
         """
         entries = self._prepare_run(entry_path)
 
@@ -137,10 +145,16 @@ class ProjectChecker:
 
         # 1b) 精化（ADR-0019）：按语言包项列表建产物容器（文件 / 单元 / 项目作用域）。
         #     容器经 _external_extra 交给 postpass——**引擎不解释其中语义**。
-        self._elaborate(graph)
+        # 冻结期 children 缓存（块 3b ④）：解析/transform 已完成，精化与语义分析
+        # 阶段按契约只读 AST；窗口开始清缓存、结束释放。解析期不启用（会被改树）。
+        Node.begin_children_cache()
+        try:
+            self._elaborate(graph)
 
-        # 2) 每个文件跑语义分析（postpass 拿到完整 module_index 与精化产物容器）
-        self._analyze_all()
+            # 2) 每个文件跑语义分析（postpass 拿到完整 module_index 与精化产物容器）
+            self._analyze_all()
+        finally:
+            Node.end_children_cache()
 
         # 3) 汇总两阶段诊断 + 单元图（块 5：多入口 ⇒ 多根森林，边由发现/预处理阶段产）
         files, any_error = self._collect_files()

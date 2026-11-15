@@ -63,6 +63,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `gap-semantic-performance`、C 语料门禁脚本的 `Doc:` 反向引用。
 
 ### Added
+- **0.1.5 块 3b（冻结期 children 缓存，2026-11-15）**：`Node.iter_children` 增加缓存窗口
+  （`begin_children_cache` / `end_children_cache`），只在发现完成后的**精化 + 语义分析**
+  窗口启用——解析/transform 阶段 AST 会变，**禁用**（无失效域的朴素缓存原型实测诊断
+  漂移 1097→1189，证明冻结窗口是必需的）。窗口内两阶段插件按契约只读 AST（不得改
+  children）；缓存键 `id(父)` 并保父引用防 id 复用；`core/global_state.py` 登记
+  `TRACKED`（clear/deepcopy，测试结束还原）。
+  实测：tv80 check **11.53 → 8.17s（-29.1%）**、picorv32 **9.90 → 6.82s（-31.1%）**、
+  format **-20.8%**、crc32 **-8.7%**；verilog 诊断基线 **5548 不变**、C 基线 0、全量
+  **4605 passed / 7 skipped**；新增 `tests/engine/core/test_children_cache.py`
+  （缓存前后序列一致 / 窗口结束关闭 / 窗口间改树可见）。
 - **0.1.5 块 3b 调研（遍历次数墙的业界解法，2026-11-15）**：实测 tv80 单次完整遍历仅
   0.12s，但一次 check 内 `iter_nodes` 352,962 次 / `iter_children` 1,216,657 次——
   问题是"小遍历重复调用"而非"树大"。归纳业界 5 类解法：①单遍访问器/事件分发（ESLint /

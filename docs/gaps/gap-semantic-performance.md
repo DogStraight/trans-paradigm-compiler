@@ -126,9 +126,18 @@ nightly 入口 `--compare`。口径/命令见 `tests/perf/README.md`；本档 20
 单次成本 + 有失效域的缓存"**组合；对 tpc 当前阶段，**最划算的是 ⑤+②'（索引/按用途收敛），
 不是 ④ 或 ③ 的表示改造**。
 
-**下一步建议（待作者选档）**：先做一次**按调用方/用途的计数探针**（零生产代码改动），把
-1.2M 次 `iter_children` 按"哪个插件/阶段/用途"拆开，取前 3 个用途用索引化；判据仍是
-tv80 check 在当前 11.5s 上再降 ≥5% 且全量等价，<5% 回退。参考：
+## 0.1.5 块 3b 落地（冻结期 children 缓存，2026-11-15）
+
+按调研结论做了**比 ⑤ 更直接的一招**（对应"缓存遍历结果"的最小安全形态）：
+`Node.iter_children` 加缓存窗口，只在发现完成后的**精化 + 语义分析**窗口启用；
+解析/transform 阶段禁用。**先证后改的关键反例**：不带失效域的朴素缓存原型使
+诊断 1097→1189（说明"缓存必须带冻结契约"），冻结窗口版本诊断基线 5548 不变、C 基线 0、
+全量 4605 passed。实测 **tv80 check 11.53→8.17s（-29.1%）**、picorv32 **-31.1%**、
+format **-20.8%**、crc32 **-8.7%**；缓存登记 `core/global_state.py` TRACKED；
+契约测试 `tests/engine/core/test_children_cache.py`。
+
+后续（可选）：⑤ 目的索引（按节点类型倒排）可进一步消掉"每个 check 仍线性扫一遍
+缓存元组"的成本；④ 的更进一步（扁平/区间）留 0.1.6 评估。参考：
 [Roslyn red-green](https://learn.microsoft.com/en-au/archive/blogs/ericlippert/persistence-facades-and-roslyns-red-green-trees)、
 [rust-analyzer/salsa/rowan 调研](https://raw.githubusercontent.com/PetarKirov/sparkles/refs/heads/main/docs/research/parsing/rust-analyzer.md)、
 [Clang RecursiveASTVisitor](https://clang.llvm.org/doxygen/classclang_1_1RecursiveASTVisitor.html)、

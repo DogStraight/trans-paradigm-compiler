@@ -236,7 +236,25 @@ class Node:
             setattr(self, CHILDREN_FIELD, [])
         getattr(self, CHILDREN_FIELD).append(sub)
 
-    def iter_children(self):
+    # ── 冻结期 children 缓存（块 3b ④） ──────────────────────────────
+    # 解析/transform 阶段 AST 会变，缓存**必须禁用**；发现完成后进入
+    # 精化 + 语义分析窗口时由 ProjectChecker 打开（AST 只读），窗口开始清空、
+    # 结束释放。语义与未缓存路径逐项一致（顺序/去重/惰性都保留）。
+    _children_cache_enabled: bool = False
+    # id(父) → (子元组, 父引用)：保父引用，防父节点被回收后 id 复用错命中。
+    _children_cache: dict[int, tuple[tuple["Node", ...], "Node"]] = {}
+
+    @classmethod
+    def begin_children_cache(cls) -> None:
+        cls._children_cache.clear()
+        cls._children_cache_enabled = True
+
+    @classmethod
+    def end_children_cache(cls) -> None:
+        cls._children_cache_enabled = False
+        cls._children_cache.clear()
+
+    def _iter_children_uncached(self):
         seen = set()
         if hasattr(self, CHILDREN_FIELD):
             seen.update(id(c) for c in getattr(self, CHILDREN_FIELD))
@@ -254,6 +272,17 @@ class Node:
                 if isinstance(item, Node) and id(item) not in seen:
                     seen.add(id(item))
                     yield item
+
+    def iter_children(self):
+        if not Node._children_cache_enabled:
+            yield from self._iter_children_uncached()
+            return
+        key = id(self)
+        cached = Node._children_cache.get(key)
+        if cached is None:
+            cached = (tuple(self._iter_children_uncached()), self)
+            Node._children_cache[key] = cached
+        yield from cached[0]
 
     def add_attr(self, attr_name: str, attr_value) -> None:
         setattr(self, attr_name, attr_value)
