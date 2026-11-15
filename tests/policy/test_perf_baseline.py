@@ -19,6 +19,10 @@ import run_perf  # noqa: E402  # pyright: ignore[reportMissingImports]
 
 
 class TestBaselineHealth:
+    def test_format_scenario_is_informational_only(self) -> None:
+        ratchet = {scenario.name for scenario in run_perf.SCENARIOS if scenario.ratchet}
+        assert ratchet == {"tv80_check", "picorv32_check", "crc32_check"}
+
     def test_baseline_structure_and_scenarios(self) -> None:
         data = run_perf.load_baseline()
         assert run_perf.validate_baseline(data) == []
@@ -29,7 +33,10 @@ class TestBaselineHealth:
         assert data["machine"]["python"]
         for name, entry in data["scenarios"].items():
             assert entry["ratio"] > 0, name
-            assert entry["cv"] <= data["cv_limit"], name
+            assert entry["best_ratio"] > 0, name
+            assert entry["best_seconds"] > 0, name
+            # CV 只作告警档（>cv_limit 仍可录；ratchet 用 best）
+            assert entry["cv"] <= data["cv_hard_limit"], name
 
     def test_check_baseline_cli(self) -> None:
         assert run_perf.main(["--check-baseline"]) == 0
@@ -61,6 +68,13 @@ class TestCompareLogic:
 
     def test_invalid_baseline_ratio_fails(self) -> None:
         assert run_perf.compare_ratios({"a": 100.0}, {"a": 0.0})
+
+    def test_absolute_metric_only_for_same_machine(self) -> None:
+        machine = {"python": "3.14.0", "platform": "win", "cpu": "x"}
+        baseline = {"machine": dict(machine)}
+        assert run_perf.uses_absolute_metric(baseline, dict(machine))
+        other = {"python": "3.13.0", "platform": "linux", "cpu": "y"}
+        assert not run_perf.uses_absolute_metric(baseline, other)
 
     def test_cv_helper(self) -> None:
         assert run_perf._cv([2.0, 2.0, 2.0]) == 0.0

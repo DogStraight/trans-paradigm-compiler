@@ -99,11 +99,25 @@ class _GraphRunner:
         self._module_map: dict[str, dict[int, str]] = {}
         self._src_cache: dict[tuple, tuple] = {}
         self._insts: dict[str, list] | None = None
+        # 渲染 memo（per-run）：同一节点在端口驱动穿透/连接求解里被反复渲染
+        # （tv80 实测 41,288 次，其中大量重复）；AST 在本运行内不变，按 id 缓存。
+        self._render_cache: dict[int, str] = {}
+        self._render_nodes: dict[int, Node] = {}
 
     # ── 服务面小助手 ──
 
     def _render(self, node) -> str:
-        return self._svc.render(node) if isinstance(node, Node) else ""
+        if not isinstance(node, Node):
+            return ""
+        key = id(node)
+        cached = self._render_cache.get(key)
+        if cached is None:
+            cached = self._svc.render(node)
+            self._render_cache[key] = cached
+            # 保引用：防节点被回收后 id 复用导致错命中（本运行内 AST 通常存活，
+            # 但插件侧不能假设调用方一定持有全部中间节点）。
+            self._render_nodes[key] = node
+        return cached
 
     def _file_asts(self) -> dict[str, Node | None]:
         if self._files is None:

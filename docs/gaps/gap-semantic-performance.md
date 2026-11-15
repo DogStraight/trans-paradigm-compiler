@@ -77,6 +77,14 @@ format（tv80，CLI 含进程启动）：**14.59s** ≈ 宏展开 0.82 + 词法 
 nightly 入口 `--compare`。口径/命令见 `tests/perf/README.md`；本档 2026-11-12 的实测数字
 已作为初始基线落盘（机器元信息在基线 JSON 内）。
 
+## 0.1.5 块 3a 落地（渲染 memo）
+
+`grammar/verilog/plugins/elaboration/_graph.py::_GraphRunner._render` 加 per-run
+`{id(node): 文本}` memo：**tv80 服务渲染 41,288 → 1,455 次（-96.5%）**，verilog 诊断基线
+5548 条不变；perf 旧基线对比 `tv80_check -38.2%`、`picorv32_check -17.9%`。
+**块 3b（`core/define.py::iter_children/iter_nodes` 树遍历）未做——待作者拍板**
+（跨语言面，风险高于插件侧）。
+
 ## 不做 / 否掉
 
 - 不做"为 PyO3 而 PyO3"：无实测瓶颈点就重写 = 把风险换成维护成本。

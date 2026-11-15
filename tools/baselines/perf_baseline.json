@@ -1,8 +1,9 @@
 {
- "schema": 1,
- "recorded_at": "2026-11-12T11:48:59+00:00",
+ "schema": 2,
+ "recorded_at": "2026-11-15T10:29:55+00:00",
  "tolerance": 0.1,
- "cv_limit": 0.1,
+ "cv_limit": 0.2,
+ "cv_hard_limit": 0.5,
  "reps": 3,
  "calibration_iters": 3000000,
  "machine": {
@@ -12,27 +13,35 @@
  },
  "scenarios": {
   "tv80_check": {
-   "seconds": 28.113,
-   "ratio": 96.94,
+   "seconds": 17.229,
+   "ratio": 70.16,
+   "best_seconds": 17.151,
+   "best_ratio": 69.85,
    "cv": 0.006,
    "source_bytes": 169628
   },
   "picorv32_check": {
-   "seconds": 14.112,
-   "ratio": 48.66,
-   "cv": 0.006,
+   "seconds": 11.345,
+   "ratio": 46.2,
+   "best_seconds": 11.223,
+   "best_ratio": 45.71,
+   "cv": 0.007,
    "source_bytes": 94663
   },
   "tv80_format": {
-   "seconds": 9.953,
-   "ratio": 34.32,
-   "cv": 0.038,
+   "seconds": 9.526,
+   "ratio": 38.8,
+   "best_seconds": 9.109,
+   "best_ratio": 37.1,
+   "cv": 0.041,
    "source_bytes": 169628
   },
   "crc32_check": {
-   "seconds": 3.334,
-   "ratio": 11.5,
-   "cv": 0.023,
+   "seconds": 3.289,
+   "ratio": 13.39,
+   "best_seconds": 3.232,
+   "best_ratio": 13.16,
+   "cv": 0.022,
    "source_bytes": 29735
   }
  }

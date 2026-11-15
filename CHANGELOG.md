@@ -63,6 +63,20 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `gap-semantic-performance`、C 语料门禁脚本的 `Doc:` 反向引用。
 
 ### Added
+- **0.1.5 块 3a（signal_graph 渲染 memo，2026-11-15）**：`_GraphRunner._render` 增加
+  per-run `{id(node): 文本}` memo（同时保节点引用，防 id 复用错命中）；tv80 check 的
+  服务渲染调用 **41,288 → 1,455（-96.5%）**，verilog 诊断基线 **5548 → 5548 不变**，
+  `tests/engine/analyzer` **376 passed**；perf（旧基线、绝对秒）`tv80_check` **-38.2%**、
+  `picorv32_check` **-17.9%**、format -2.7%、crc32 +2.0%。新增判据
+  `tests/engine/analyzer/test_elaboration_render_memo.py`（同节点只渲染一次/不同节点分开/
+  非节点不调服务）。块 3b（`core/define.py` 树遍历）待作者拍板。
+- **perf harness 稳态修正（块 1 follow-up，2026-11-15）**：ratchet 指标改 **best-of-reps**
+  （瞬时尖峰只抬中位，不动最快值）；**同机（python/platform/cpu 全同）用绝对 best 秒**、
+  跨机用 best ratio（短场景 ratio 被校准噪声放大，实测 crc32 ±19%）；超阈值先**复测一次**
+  再判红；短场景（format/crc32）加大采样；**tv80_format 仅展示不参与 ratchet**（Windows
+  CLI 子进程计时 ±16% 抖动；同一 parse/render 路径已由 check 场景守）；CV >20% 告警、
+  >50% 拒绝录基线；基线 schema 升 2（含 best_seconds/best_ratio）。修复前实测 false red：
+  format +17.7%/+16.5%、crc32 +19%（ratio）。
 - **0.1.5 块 1（性能基线 + 常驻测试面）**：新增 `tests/perf/run_perf.py`（4 场景：
   `tv80_check` / `picorv32_check` / `tv80_format` / `crc32_check`；每场景 1 预热 + 3 取中位，
   以**校准微基准归一化的 ratio** 立基线 ⇒ 跨机器可比）、`tools/baselines/perf_baseline.json`
