@@ -63,6 +63,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `gap-semantic-performance`、C 语料门禁脚本的 `Doc:` 反向引用。
 
 ### Added
+- **0.1.5 块 3b 调研（遍历次数墙的业界解法，2026-11-15）**：实测 tv80 单次完整遍历仅
+  0.12s，但一次 check 内 `iter_nodes` 352,962 次 / `iter_children` 1,216,657 次——
+  问题是"小遍历重复调用"而非"树大"。归纳业界 5 类解法：①单遍访问器/事件分发（ESLint /
+  Clang RAV）、②查询图/记忆化（salsa/rust-analyzer）、③持久化树+惰性视图（Roslyn
+  green/red、rowan）、④扁平/数组式 CST+子节点索引（tree-sitter、DOM/LLVM 链表）、
+  ⑤目的分类索引/子树区间；结论：tpc 当前阶段选 **⑤+②'（analyzer 服务层建按节点类型
+  索引、按用途收敛遍历）**，④ 轻量子节点缓存次之（须定义 AST 变更失效契约），①/②/③
+  全量形态留 0.1.6+/v0.2；详见 `docs/gaps/gap-semantic-performance.md`「块 3b 调研」。
+  下一步建议先做"按调用方/用途的计数探针"再动手；判据：tv80 check 再降 ≥5% 且全量等价。
 - **0.1.5 块 2（端口源单遍索引，2026-11-15）**：旧实现按端口各扫一遍单元子树
   （`_port_src_from_assigns/_insts/_procs`，O(端口数 × 节点数)）；改为每单元**单遍**建
   `{信号: [assign/inst/proc 裸源]}` 再按端口取（`_module_sources`，含 per-run 缓存）。
