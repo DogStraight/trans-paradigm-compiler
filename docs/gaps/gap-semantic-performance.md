@@ -85,6 +85,13 @@ nightly 入口 `--compare`。口径/命令见 `tests/perf/README.md`；本档 20
 **块 3b（`core/define.py::iter_children/iter_nodes` 树遍历）未做——待作者拍板**
 （跨语言面，风险高于插件侧）。
 
+## 0.1.5 块 2 落地（端口源单遍索引）
+
+`_GraphRunner` 的 `_port_driver_sources` 从"按端口各扫一遍单元子树"改为
+`_module_sources` 单遍建 `{信号: [assign/inst/proc 裸源]}` 再按端口取（per-run 缓存）：
+**tv80 check -32.4%（17.15→11.60s）、picorv32 -10.8%**，诊断基线 5548 不变。
+**L1 残余①未做**（仍以渲染文本比较信号名、正则判简单信号名）——从块 2 拆出。
+
 ## 不做 / 否掉
 
 - 不做"为 PyO3 而 PyO3"：无实测瓶颈点就重写 = 把风险换成维护成本。

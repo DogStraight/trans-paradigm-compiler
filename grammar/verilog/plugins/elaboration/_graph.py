@@ -98,6 +98,7 @@ class _GraphRunner:
         self._files: dict[str, Node | None] | None = None
         self._module_map: dict[str, dict[int, str]] = {}
         self._src_cache: dict[tuple, tuple] = {}
+        self._src_map_cache: dict[str, dict[str, list[str]] | None] = {}
         self._insts: dict[str, list] | None = None
         # 渲染 memo（per-run）：同一节点在端口驱动穿透/连接求解里被反复渲染
         # （tv80 实测 41,288 次，其中大量重复）；AST 在本运行内不变，按 id 缓存。
@@ -369,7 +370,8 @@ class _GraphRunner:
     ) -> tuple[list | None, bool]:
         """单元内端口驱动源（裸源，无路径）→ (sources, 单元是否定义)。
 
-        遍历**目标单元子树**而非文件全树——同文件多单元同名 assign 不能污染。
+        单遍索引（块 2）：每个单元只扫一次子树，建 `{信号: [裸源]}` 再按端口取；
+        旧实现按端口各扫一遍（O(端口数 × 节点数)）。
         `(None, False)` = 未定义（黑盒，调用方兜底原子源）；`([], True)` = 定义但端口悬空。
         """
         cache_key = (module, port)
@@ -377,23 +379,34 @@ class _GraphRunner:
             return self._src_cache[cache_key]
         if module in seen:
             return [], True
-        seen = seen | {module}
-        mnode = self._svc.unit_node(module)
-        path = self._svc.unit_file(module)
-        if mnode is None or not path or self._ast_of(path) is None:
+        sources_map = self._module_sources(module)
+        if sources_map is None:
             return None, False
-        sources = (
-            self._port_src_from_assigns(path, mnode, port)
-            + self._port_src_from_insts(module, port)
-            + self._port_src_from_procs(path, mnode, port)
-        )
-        result = (list(dict.fromkeys(sources)), True)
+        result = (list(dict.fromkeys(sources_map.get(port, []))), True)
         self._src_cache[cache_key] = result
         return result
 
-    def _port_src_from_assigns(self, path: str, mnode: Node, port: str) -> list[str]:
-        """端口裸源①：单元内连续赋值目标 == 端口（限定单元子树）。"""
-        out: list[str] = []
+    def _module_sources(self, module: str) -> dict[str, list[str]] | None:
+        """单遍建 `{信号: 裸源}`（assign/inst/proc 各一次）；未定义单元 → None。"""
+        if module in self._src_map_cache:
+            return self._src_map_cache[module]
+        mnode = self._svc.unit_node(module)
+        path = self._svc.unit_file(module)
+        if mnode is None or not path or self._ast_of(path) is None:
+            self._src_map_cache[module] = None
+            return None
+        assigns = self._assign_sources_by_signal(path, mnode)
+        insts = self._inst_sources_by_signal(module)
+        procs = self._proc_sources_by_signal(path, mnode)
+        out: dict[str, list[str]] = {}
+        for sig in {**assigns, **insts, **procs}:
+            out[sig] = assigns.get(sig, []) + insts.get(sig, []) + procs.get(sig, [])
+        self._src_map_cache[module] = out
+        return out
+
+    def _assign_sources_by_signal(self, path: str, mnode: Node) -> dict[str, list[str]]:
+        """连续赋值源：`{目标信号: ['assign#N']}`（N 与该单元内赋值节点序一致）。"""
+        out: dict[str, list[str]] = {}
         idx = 0
         for node in iter_nodes(mnode):
             if node.node_name != _ASSIGN_RULE:
@@ -402,34 +415,36 @@ class _GraphRunner:
             if not self._in_active_generate(path, node):
                 continue
             for tgt in self._assign_targets(node):
-                if self._render(tgt) == port:
-                    out.append(f"assign#{idx}")
+                sig = self._render(tgt)
+                if sig:
+                    out.setdefault(sig, []).append(f"assign#{idx}")
         return out
 
-    def _port_src_from_insts(self, module: str, port: str) -> list[str]:
-        """端口裸源②：单元内更深实例 output/inout 连接 == 端口 → 子引用。"""
-        out: list[str] = []
+    def _inst_sources_by_signal(self, module: str) -> dict[str, list[str]]:
+        """更深实例 output/inout 连接源：`{连接信号: ['inst:名:端口']}`。"""
+        out: dict[str, list[str]] = {}
         for inst_name, inst_mod, conn in self._module_insts().get(module, []):
             if conn is None:
                 continue
             for pname, sig in conn["connects"].items():
-                if sig != port:
+                if not sig:
                     continue
                 dirn = self._port_direction(inst_mod, pname)
                 if dirn in _OUT_DIRS or dirn in _INOUT_DIRS:
-                    out.append(f"inst:{inst_name}:{pname}")
+                    out.setdefault(sig, []).append(f"inst:{inst_name}:{pname}")
         return out
 
-    def _port_src_from_procs(self, path: str, mnode: Node, port: str) -> list[str]:
-        """端口裸源③：单元内过程赋值目标 == 端口（always 驱动 output 端口）。"""
-        out: list[str] = []
+    def _proc_sources_by_signal(self, path: str, mnode: Node) -> dict[str, list[str]]:
+        """过程赋值源：`{目标信号: ['proc']}`（每信号由调用方去重为同一驱动者）。"""
+        out: dict[str, list[str]] = {}
         for node in iter_nodes(mnode):
             if node.node_name not in _PROC_ASSIGN_RULES:
                 continue
             if not self._in_active_generate(path, node):
                 continue
-            if self._render(getattr(node, _ASSIGN_TARGET, None)) == port:
-                out.append("proc")
+            sig = self._render(getattr(node, _ASSIGN_TARGET, None))
+            if sig:
+                out.setdefault(sig, []).append("proc")
         return out
 
     def _inst_module_name_of(self, module: str, iname: str) -> str:

@@ -63,6 +63,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `gap-semantic-performance`、C 语料门禁脚本的 `Doc:` 反向引用。
 
 ### Added
+- **0.1.5 块 2（端口源单遍索引，2026-11-15）**：旧实现按端口各扫一遍单元子树
+  （`_port_src_from_assigns/_insts/_procs`，O(端口数 × 节点数)）；改为每单元**单遍**建
+  `{信号: [assign/inst/proc 裸源]}` 再按端口取（`_module_sources`，含 per-run 缓存）。
+  tv80 check **-32.4%**（17.15 → 11.60s）、picorv32 **-10.8%**；verilog 诊断基线
+  **5548 条不变**、`tests/engine/analyzer` **376 passed**；perf 基线已按优化后重录。
+  **L1 残余①（插件侧 AST-first 改写）未做**，从块 2 拆出（仍需渲染后字符串比较/正则判信号名）。
 - **0.1.5 块 3a（signal_graph 渲染 memo，2026-11-15）**：`_GraphRunner._render` 增加
   per-run `{id(node): 文本}` memo（同时保节点引用，防 id 复用错命中）；tv80 check 的
   服务渲染调用 **41,288 → 1,455（-96.5%）**，verilog 诊断基线 **5548 → 5548 不变**，
