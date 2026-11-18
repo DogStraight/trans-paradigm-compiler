@@ -16,7 +16,7 @@ from .parser_core import ParseContext
 from ._constants import BLOCK_NODE_NAME, COMMENT_TOKEN_TYPE
 from core.token_protocol import MACRO_PREFIX
 from .rule_selector import analyze_production_features, flatten_production_features
-from .follow import token_in_follow
+from .follow import token_in_follow_index
 from ._comment_trivia import comment_leave_to_expression, is_line_only
 
 import contextlib
@@ -54,9 +54,9 @@ def process_production_node(self, node: dict, context: ParseContext) -> Node | N
 _prod_feat_cache: dict[str, dict | None] = {}
 
 
-def _get_prod_features(rule: GrammarRule, prod: str) -> dict | None:
-    """获取产生式特征（带缓存）。"""
-    key = f"{rule.name}::{prod}"
+def _get_prod_features(prod: str) -> dict | None:
+    """获取产生式特征（带缓存；键 = production 串，纯函数）。"""
+    key = prod
     cached = _prod_feat_cache.get(key)
     if cached is not None:
         return cached
@@ -78,11 +78,10 @@ def _get_prod_features(rule: GrammarRule, prod: str) -> dict | None:
 def _try_production(
     self,
     context: ParseContext,
-    rule: GrammarRule,
     prod: str,
 ) -> Node | None:
     """尝试匹配单个产生式。"""
-    features = _get_prod_features(rule, prod)
+    features = _get_prod_features(prod)
     if not features:
         return None
     feature_tree = features["tree"]
@@ -116,7 +115,7 @@ def match_productions(
         context.production_pointer = idx
         self._log_state(lambda: f"产生式: {prod} | {self._debug_token_info(context)}")
 
-        result_node = _try_production(self, context, rule, prod)
+        result_node = _try_production(self, context, prod)
         if result_node is None:
             return None
 
@@ -739,7 +738,7 @@ def prepare_production(self, context: ParseContext, features: dict) -> bool:
     should_skip, keep_comments = _skip_decision(self, features)
     if not should_skip:
         return True
-    self._skip_tokens(context, tuple(self.skip_types))
+    self._skip_tokens(context, self._skip_types_tuple)
     while context.has_more_tokens():
         t = context.peek_token()
         if not t or t.type != COMMENT_TOKEN_TYPE:
@@ -768,17 +767,21 @@ def _next_non_trivia(parser, context: ParseContext) -> Token | None:
 def _prod_refs_block(parser, rule: GrammarRule) -> bool:
     """规则 production 是否引用块规则（body 由 parse_block 管理）→ FOLLOW 不适用。
 
-    复用 `_get_prod_features` 缓存（key = rule.name::prod）——原直接
-    analyze_production_features 每次运行期重新解析 production 字符串
-    （picorv32 单管线 11.7 万次 build_tree，最大热点）。
+    复用 `_get_prod_features` 缓存 + **规则级结果缓存**（结果只依赖规则，加载后
+    不变；原先每次 check_end_case 重扫该规则全部 production）。
     """
+    cache = parser._prod_refs_block_cache
+    if rule.name in cache:
+        return cache[rule.name]
     for prod in rule.prods:
-        feats = _get_prod_features(rule, prod)
+        feats = _get_prod_features(prod)
         tree = feats["tree"] if feats else None
         if tree and tree.get("type") == "call":
             inner = parser.grammar_rules.get(tree["name"])
             if inner and getattr(inner, "is_block", False):
+                cache[rule.name] = True
                 return True
+    cache[rule.name] = False
     return False
 
 
@@ -807,11 +810,10 @@ def check_end_case(self, context: ParseContext, rule: GrammarRule) -> bool:
         return True
 
     # 3. 派生 FOLLOW 硬性检查
-    follows = getattr(self, "_follows", None)
-    follow = follows.get(rule.name) if follows is not None else None
-    if not follow:
+    entry = self._follow_index.get(rule.name)
+    if entry is None:
         return True  # 4. 无派生 FOLLOW（不可达规则）→ 接受
-    if token_in_follow(token.type, follow):
+    if token_in_follow_index(token.type, entry):
         return True
     self._log_state(
         f"✗ 后继检查(FOLLOW): 规则 {rule.name} "
@@ -1066,7 +1068,7 @@ def parse_seq(self, node: dict, context: ParseContext) -> Node | None:
     # 括号组等），其子 token 遇换行（多行敏感列表 `a or b\n or c`）需能继续；
     # 规则级跳过由 _try_production 的 prepare_production 负责，嵌套 seq 在此补齐。
     if hasattr(self, "_skip_tokens"):
-        self._skip_tokens(context, tuple(self.skip_types))
+        self._skip_tokens(context, self._skip_types_tuple)
     with context:
         seq_node = Node("seq")
         for _, item in enumerate(items):
@@ -1086,7 +1088,7 @@ def parse_choice(self, node: dict, context: ParseContext) -> Node | None:
     # 入口跳过 trivia：choice 内分支 token 从非 trivia 位置尝试，避免行首
     # newline 使所有分支（纯 token 分支）失配（多行表达式/列表的续行元素）。
     if hasattr(self, "_skip_tokens"):
-        self._skip_tokens(context, tuple(self.skip_types))
+        self._skip_tokens(context, self._skip_types_tuple)
     for _, alt in enumerate(alternatives):
         context.token_pointer = original_pointer
         with context:

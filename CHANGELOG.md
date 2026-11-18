@@ -63,6 +63,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `gap-semantic-performance`、C 语料门禁脚本的 `Doc:` 反向引用。
 
 ### Added
+- **0.1.5 解析派生数据预算（R1，2026-11-18）**：按外部评审的解析侧建议，把"纯函数派生
+  数据每次调用重算"一次清掉：FOLLOW 预编译索引（`build_follow_index`，原 `token_in_follow`
+  线性扫成员）；`_prod_refs_block` 规则级结果缓存；`_get_prod_features` 键改为
+  **production 串**（纯函数，不再拼 rule.name）；pratt 优先级表在 Parser/Linter 装配期
+  预算一次（原每次 `parse_with_count` 重建 4 张表）；`_skip_types_tuple` 预存。
+  证据（同机、交替 A/B、`tests/perf --compare`）：tv80 check **8.21 → 7.66s（-6.8%）**、
+  picorv32 **6.95 → 6.40s（-7.9%）**、format **-9.9%**、crc32 **-5.0%**；parse-only
+  tv80 **3.19 → 2.47s**（best）；tv80/picorv32 **AST 指纹逐字节相同**；lint accuracy
+  **33/33、误报 0**；verilog 诊断基线 5548 不变。
 - **0.1.5 块 3b（冻结期 children 缓存，2026-11-15）**：`Node.iter_children` 增加缓存窗口
   （`begin_children_cache` / `end_children_cache`），只在发现完成后的**精化 + 语义分析**
   窗口启用——解析/transform 阶段 AST 会变，**禁用**（无失效域的朴素缓存原型实测诊断

@@ -76,7 +76,7 @@ def resolve_block_rule(
 
 def consume_start_token(self, context: ParseContext, start_token: str) -> bool:
     """跳过空白并消费起始符，成功返回 True"""
-    self._skip_tokens(context, tuple(self.skip_types))
+    self._skip_tokens(context, self._skip_types_tuple)
     current = context.peek_token()
     if not current:
         self._log_state(f"期望块开始标记 {start_token}，文件已结束")
@@ -143,7 +143,7 @@ def collect_line_comments(self, context: ParseContext, block_node: Node) -> None
                 context.advance_token()  # 跳过 comment
                 continue
         break
-    self._skip_tokens(context, tuple(self.skip_types))
+    self._skip_tokens(context, self._skip_types_tuple)
 
 
 def _skip_leading_inline_comments(self, context: ParseContext) -> None:
@@ -154,7 +154,7 @@ def _skip_leading_inline_comments(self, context: ParseContext) -> None:
     （如 `#define const /* note */`）会把注释铺到语句前，真实语料 zlib 命中。
     """
     while context.has_more_tokens():
-        self._skip_tokens(context, tuple(self.skip_types))
+        self._skip_tokens(context, self._skip_types_tuple)
         tok = context.peek_token()
         if tok is None or tok.type != COMMENT_TOKEN_TYPE:
             return
@@ -176,7 +176,7 @@ def _drain_comments(self, context: ParseContext, block_node: Node) -> None:
     消费 comment + newline），故收完一轮后循环再跳一次空白继续尝试。
     """
     while True:
-        self._skip_tokens(context, tuple(self.skip_types))
+        self._skip_tokens(context, self._skip_types_tuple)
         if not context.has_more_tokens():
             return
         before = context.token_pointer

@@ -666,6 +666,7 @@ def parse_with_count(
     comment_sink=None,
     level: str = "expression",
     consumed_sink: set[int] | None = None,
+    priority_maps: tuple | None = None,
 ) -> tuple[Node | None, int]:
     """解析 token 列表，返回 (AST 节点, 实际消费的 token 数量)
 
@@ -680,9 +681,9 @@ def parse_with_count(
       会被解析成 `sizeof (a*b)`）。前缀一元仍可用（`_parse_prefix_unary` 自带
       `unary_prefix_rbp`），故 `(int)-x` 成立。
     """
-    prefix_priority, prefix_attrs, infix_priority, infix_attrs = _build_priority_maps(
-        operator_defs
-    )
+    if priority_maps is None:
+        priority_maps = _build_priority_maps(operator_defs)
+    prefix_priority, prefix_attrs, infix_priority, infix_attrs = priority_maps
     max_infix_prio = max(infix_priority.values()) if infix_priority else 0
     unary_prefix_rbp = max_infix_prio + 1
     entry_rbp = max_infix_prio if level == "unary" else 0

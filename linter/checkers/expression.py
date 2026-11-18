@@ -22,7 +22,11 @@ from core.config_registry import ConfigRegistry
 from core.define import Token
 
 from .. import LintDiagnostic, token_span
-from parser.pratt_parser import install_token_classifier, parse_with_count
+from parser.pratt_parser import (
+    _build_priority_maps,
+    install_token_classifier,
+    parse_with_count,
+)
 
 
 class ExpressionChecker:
@@ -35,6 +39,8 @@ class ExpressionChecker:
 
     def __init__(self, operator_defs: list, atom_matcher=None) -> None:
         self._op_defs = operator_defs
+        # R1：pratt 优先级表按实例预算一次（原先每次 consume 重建）
+        self._priority_maps = _build_priority_maps(operator_defs)
         # 原子匹配器（共享 RuleMatcher）由 scanner 后置注入：pratt 的原子回调
         # 按 is_atom 规则 production 匹配（参考 parser atomic_rules），不固化。
         self._atom_matcher = atom_matcher
@@ -118,6 +124,7 @@ class ExpressionChecker:
                 operator_defs=self._op_defs,
                 atom_parser=self._atom_parser,
                 stop_tokens=stop_tokens,
+                priority_maps=self._priority_maps,
             )
         except ValueError:
             return None
@@ -140,6 +147,7 @@ class ExpressionChecker:
                 operator_defs=self._op_defs,
                 atom_parser=self._atom_parser,
                 stop_tokens=stop_tokens,
+                priority_maps=self._priority_maps,
             )
             if consumed <= 0:
                 t = tokens[idx]

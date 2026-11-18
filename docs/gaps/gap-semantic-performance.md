@@ -145,6 +145,22 @@ format **-20.8%**、crc32 **-8.7%**；缓存登记 `core/global_state.py` TRACKE
 [tree-sitter parsing](https://tree-sitter.github.io/tree-sitter/using-parsers)、
 [salsa](https://github.com/salsa-rs/salsa)、[rowan](https://github.com/rust-analyzer/rowan)。
 
+## 0.1.5 R1 落地与 C 试做否掉（2026-11-18）
+
+外部评审（解析/算法两位）结论：剩余算法空间小、不在回溯，主要是"派生数据重复计算"与"重复语法遍/全树扫"。
+
+**R1（已落地，-6.8% check）**：FOLLOW 预编译索引、`_prod_refs_block` 缓存、`_get_prod_features`
+键=production 串、pratt 表装配期预算、`_skip_types_tuple`。tv80 8.21→7.66s、picorv32 -7.9%、
+format -9.9%、crc32 -5.0%；AST 指纹相同、lint accuracy 33/33、诊断基线不变。
+
+**C（冻结期节点索引，试做后否掉）**：实现 `AstIndex`（preorder+kind 倒排+模块区间）并迁
+`hier/latch/inst` 三个 postpass；同代码强制 `ast_index()`=None 的干净 A/B：**7.38s vs
+7.46s（-1.1%，略慢）**。原因：块 3b children 缓存把全树扫压到 ~19ms，只迁 3 个 postpass
+抵不过建表 ~20ms/文件；拿满收益须连精化插件（需框架 API）一起迁，0.1.6 再评。
+止损（迁移 3 插件后 ≥4%）未达 ⇒ 回退 C，保留 R1。
+
+**评审留下的"不做"**：全量 packrat/失败记忆化（重复失败仅 3%）/GLR-Earley/salsa；R2 留 0.1.6。
+
 ## 不做 / 否掉
 
 - 不做"为 PyO3 而 PyO3"：无实测瓶颈点就重写 = 把风险换成维护成本。

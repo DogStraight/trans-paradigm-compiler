@@ -447,3 +447,22 @@ def token_in_follow(tok_type: str, follow: frozenset[str]) -> bool:
         if member.endswith(".") and tok_type.startswith(member):
             return True
     return False
+
+
+def build_follow_index(
+    follow: frozenset[str],
+) -> tuple[frozenset[str], tuple[str, ...]]:
+    """FOLLOW 集合 → 预编译索引：精确成员集合 + 前缀家族元组。"""
+    exact = frozenset(member for member in follow if not member.endswith("."))
+    prefixes = tuple(sorted(member for member in follow if member.endswith(".")))
+    return exact, prefixes
+
+
+def token_in_follow_index(
+    tok_type: str, index: tuple[frozenset[str], tuple[str, ...]]
+) -> bool:
+    """预编译 FOLLOW 索引的成员判定（与 `token_in_follow` 语义等价）。"""
+    exact, prefixes = index
+    if tok_type in exact:
+        return True
+    return any(tok_type.startswith(prefix) for prefix in prefixes)

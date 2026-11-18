@@ -1,6 +1,6 @@
 {
  "schema": 2,
- "recorded_at": "2026-11-15T13:50:13+00:00",
+ "recorded_at": "2026-11-18T10:49:40+00:00",
  "tolerance": 0.1,
  "cv_limit": 0.2,
  "cv_hard_limit": 0.5,
@@ -13,35 +13,35 @@
  },
  "scenarios": {
   "tv80_check": {
-   "seconds": 8.319,
-   "ratio": 37.58,
-   "best_seconds": 8.213,
-   "best_ratio": 37.1,
-   "cv": 0.009,
+   "seconds": 7.867,
+   "ratio": 33.32,
+   "best_seconds": 7.838,
+   "best_ratio": 33.2,
+   "cv": 0.003,
    "source_bytes": 169628
   },
   "picorv32_check": {
-   "seconds": 6.957,
-   "ratio": 31.43,
-   "best_seconds": 6.949,
-   "best_ratio": 31.39,
-   "cv": 0.005,
+   "seconds": 6.491,
+   "ratio": 27.5,
+   "best_seconds": 6.402,
+   "best_ratio": 27.12,
+   "cv": 0.008,
    "source_bytes": 94663
   },
   "tv80_format": {
-   "seconds": 8.798,
-   "ratio": 39.75,
-   "best_seconds": 8.623,
-   "best_ratio": 38.95,
-   "cv": 0.019,
+   "seconds": 7.827,
+   "ratio": 33.15,
+   "best_seconds": 7.668,
+   "best_ratio": 32.48,
+   "cv": 0.01,
    "source_bytes": 169628
   },
   "crc32_check": {
-   "seconds": 3.25,
-   "ratio": 14.68,
-   "best_seconds": 3.184,
-   "best_ratio": 14.39,
-   "cv": 0.013,
+   "seconds": 3.125,
+   "ratio": 13.24,
+   "best_seconds": 3.082,
+   "best_ratio": 13.05,
+   "cv": 0.015,
    "source_bytes": 29735
   }
  }

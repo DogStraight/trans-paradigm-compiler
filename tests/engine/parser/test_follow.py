@@ -12,7 +12,12 @@ FOLLOW 从 production 结构机械推导，替代手写 end_case 作为 check_en
 """
 
 from core.define import GrammarRule
-from parser.follow import compute_follows, token_in_follow
+from parser.follow import (
+    build_follow_index,
+    compute_follows,
+    token_in_follow,
+    token_in_follow_index,
+)
 
 
 def _rules(**kwargs) -> dict[str, GrammarRule]:
@@ -194,6 +199,25 @@ class TestTokenInFollow:
 
 
 class TestIntegrationWithRealGrammar:
+    def test_precompiled_index_matches_legacy_semantics(self):
+        """R1：预算索引（精确集 + 前缀族）与线性扫描逐项等价。"""
+        follow = frozenset(
+            {"id", "keyword.if", "symbol.base.", "symbol.extend.", "literal.number"}
+        )
+        index = build_follow_index(follow)
+        for tok_type in (
+            "id",
+            "keyword.if",
+            "literal.number",
+            "symbol.base.or",
+            "symbol.extend.add",
+            "symbol.prefix.tick",
+            "unknown.type",
+        ):
+            assert token_in_follow_index(tok_type, index) == token_in_follow(
+                tok_type, follow
+            ), tok_type
+
     def test_real_grammar_follows_nonempty_and_stable(self):
         from core.define import GrammarRulesRegister
 

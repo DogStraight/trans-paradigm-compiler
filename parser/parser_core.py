@@ -384,6 +384,7 @@ def try_pratt_rule(self, context: ParseContext, rule: GrammarRule) -> Node | Non
             atom_parser=lambda t, i: _atom_parser_impl(self, t, i, context),
             stop_tokens=stop_tokens,
             level=level,
+            priority_maps=self._priority_maps,
             # 前缀位置跳过的行内注释（`a + /* c */ b`）经 sink 记录（P1.5
             # 修复 pratt 吞注释；ADR-0013 阶段 A 后 operator 间隙注释已挂
             # 节点 inline_after，sink 仅收无 operator 上下文的残余前缀注释）。
@@ -537,6 +538,8 @@ class Parser:
         # 停点/trace 过滤器（set_trace 设置，按规则名或 token 位置）
         self._trace_rule: str | None = None
         self._trace_token_pos: int | None = None
+        # R1：check_end_case 的规则级派生缓存（rule → 是否引用块规则）
+        self._prod_refs_block_cache: dict[str, bool] = {}
 
         self._init_atoms()
         self._init_follows()
@@ -698,6 +701,8 @@ class Parser:
     def _init_pratt_language(self) -> None:
         """pratt 侧语言装配：运算符表 / token 分类器。"""
         self.operator_defs = pratt_parser.process_operator_data(_operator_defs_cfg)
+        # R1：pratt 优先级表装配期预算一次（原先每次 parse_with_count 重建 4 张表）
+        self._priority_maps = pratt_parser._build_priority_maps(self.operator_defs)
         if _token_categories_cfg:
             pratt_parser.install_token_classifier(_token_categories_cfg)
 
@@ -725,6 +730,8 @@ class Parser:
 
         if PLACEHOLDER_TOKEN_TYPE not in self.skip_types:
             self.skip_types.append(PLACEHOLDER_TOKEN_TYPE)
+        # R1：skip 判定热点每次 `tuple(self.skip_types)` → 装配期一次
+        self._skip_types_tuple = tuple(self.skip_types)
 
     def _init_atoms(self) -> None:
         """原子规则表 + 内置前缀兜底节点名注入 pratt。
@@ -768,9 +775,14 @@ class Parser:
         _op_members = (
             list(_op_cfg.get("types", []) or []) if isinstance(_op_cfg, dict) else []
         )
-        from .follow import compute_follows
+        from .follow import build_follow_index, compute_follows
 
         self._follows = compute_follows(self.grammar_rules, _op_members)
+        # R1：FOLLOW 预编译索引（精确集 + 前缀族）
+        self._follow_index = {
+            name: build_follow_index(follow)
+            for name, follow in self._follows.items()
+        }
 
     def _init_anchors(self) -> None:
         """注释锚点容器与去重集（inline / line 两通道各自独立）。
