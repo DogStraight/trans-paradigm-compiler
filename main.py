@@ -81,26 +81,47 @@ def _resolve_command(name: str) -> dict:
     return cmd
 
 
-def _resolve_grammar_dirs() -> tuple[str, list[str]]:
-    """Resolve and validate grammar directories from tpc.toml metadata."""
-    from core.define import DEFAULT_RULES_DIR, DEFAULT_EXT_DIRS
+def _resolve_grammar_dirs(paths: list[str] | None = None) -> tuple[str, list[str]]:
+    """Resolve and validate grammar directories from tpc.toml metadata.
+
+    带源文件路径时按 `config/tpc_config.json` 的 `languages` 表（扩展名 → 语言包）
+    选包：单语言多入口共享一个包；混合语言入口 fail-fast（一个 ProjectChecker
+    只装载一个语言包）。未映射扩展名回落默认包（保持既有行为）。
+    """
+    from core.define import DEFAULT_EXT_DIRS, DEFAULT_RULES_DIR, grammar_pack_for_path
 
     root = _project_root
-    rules_dir = os.path.join(root, DEFAULT_RULES_DIR)
+    packs = {
+        pack
+        for pack in (grammar_pack_for_path(path) for path in (paths or []))
+        if pack
+    }
+    if len(packs) > 1:
+        print(
+            "[fatal] 混合语言入口不受支持（一次 check/lint 只能用一个语言包）："
+            f"{sorted(packs)}；请分语言分别调用",
+            file=sys.stderr,
+        )
+        sys.exit(1)
+    grammar_dir = next(iter(packs), DEFAULT_RULES_DIR)
+    rules_dir = os.path.join(root, grammar_dir)
     if not os.path.isdir(rules_dir):
         print(f"[fatal] Grammar directory not found: {rules_dir}", file=sys.stderr)
         print(f"        Check grammar/tpc.toml [grammar].rules_dir", file=sys.stderr)
         sys.exit(1)
 
     ext_dirs = []
-    for ed in DEFAULT_EXT_DIRS:
-        candidate = os.path.join(root, ed)
-        if os.path.isdir(candidate):
-            ext_dirs.append(candidate)
-        else:
-            print(
-                f"[warn] EXT grammar directory not found: {candidate}", file=sys.stderr
-            )
+    if grammar_dir == DEFAULT_RULES_DIR:
+        # EXT 规则目录是默认包的旧通道；切到其它语言包时不混入默认包扩展。
+        for ed in DEFAULT_EXT_DIRS:
+            candidate = os.path.join(root, ed)
+            if os.path.isdir(candidate):
+                ext_dirs.append(candidate)
+            else:
+                print(
+                    f"[warn] EXT grammar directory not found: {candidate}",
+                    file=sys.stderr,
+                )
 
     return rules_dir, ext_dirs
 
@@ -253,7 +274,7 @@ def _cmd_lint(args: argparse.Namespace) -> None:
     from linter.scanner import LinterScanner
     import json
 
-    rules_dir, ext_dirs = _resolve_grammar_dirs()
+    rules_dir, ext_dirs = _resolve_grammar_dirs([args.file] if args.file else None)
 
     if args.file:
         _require_source_file(args.file)
@@ -300,7 +321,7 @@ def _cmd_check(args: argparse.Namespace) -> None:
 
     from analyzer.checker import ProjectChecker
 
-    rules_dir, ext_dirs = _resolve_grammar_dirs()
+    rules_dir, ext_dirs = _resolve_grammar_dirs(entries)
     checker = ProjectChecker(
         rules_dir=rules_dir,
         ext_dirs=ext_dirs,

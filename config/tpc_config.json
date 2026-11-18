@@ -2,6 +2,17 @@
     "//": "TransParadigm Compiler — project configuration.",
     "//": "grammar: path to the grammar package folder containing tpc.toml.",
     "grammar": "grammar/verilog",
+    "// languages": "CLI 按扩展名分流语言包（tpc check/lint；未列出的扩展名回落 grammar）",
+    "languages": {
+        ".v": "grammar/verilog",
+        ".sv": "grammar/verilog",
+        ".vh": "grammar/verilog",
+        ".c": "grammar/c",
+        ".h": "grammar/c",
+        ".c4": "grammar/c4",
+        ".yaml": "grammar/yaml",
+        ".yml": "grammar/yaml"
+    },
     "pipeline": {
         "stage": null,
         "out_dir": null,

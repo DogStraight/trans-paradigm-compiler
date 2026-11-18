@@ -161,6 +161,7 @@ tpc check input.v --json     # machine-readable diagnostics (code/severity/range
 tpc check input.v --html report.html   # human-readable HTML report
 tpc check a.v b.v           # multi-entry check (multi-root dependency forest)
 tpc check input.v --tree    # print the file→file dependency graph as a text tree
+tpc check main.c --include . --tree   # 按扩展名选语言包（C 走 grammar/c，出 include 边）
 tpc trace input.v --html trace.html     # pipeline unit trace as HTML
 tpc expand input.v           # expand macros + transform (per [commands].expand)
 tpc config dump              # show every config key's source (file + section)

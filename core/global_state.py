@@ -175,6 +175,7 @@ CONSTANT: dict[str, str] = {
     "core.config_registry._DECLARATIONS": "import 期加载的声明规格表（只读）",
     "core._user_config._CONFIG_CANDIDATES": "配置文件候选路径",
     "core.define.DEFAULT_EXT_DIRS": "默认扩展目录（import 期从 tpc.toml 派生）",
+    "core.define.LANGUAGE_PACKS": "扩展名→语言包目录（import 期从 tpc_config.json 派生，只读）",
     "core.define._tpc_meta": "默认语言包 meta（import 期加载，只读派生 DEFAULT_*）",
     "core.define.GrammarRule._BOOL_FIELDS": "规则字段 schema 字面量",
     "core.define.GrammarRule._LIST_FIELDS": "规则字段 schema 字面量",

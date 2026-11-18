@@ -62,6 +62,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `gap-engine-abstraction-audit`）并更新登记描述；同步 `docs/gaps/README.md`、ROADMAP、
   `gap-semantic-performance`、C 语料门禁脚本的 `Doc:` 反向引用。
 
+### Fixed
+- **CLI 语言包按扩展名分流（2026-11-18）**：`tpc check`/`tpc lint` 原先固定用
+  `config/tpc_config.json` 的默认包（Verilog），C 文件走 CLI 时空图（`--tree` 只有
+  root、`graph` 0 边）。现按 `config/tpc_config.json` 新增的 `languages` 表
+  （扩展名 → 语言包目录）选包：`tpc check main.c --tree` 正确输出
+  `main.c → [include] a.h`；未映射扩展名回落默认包；混合语言入口 fail-fast。
+  验证：`tests/e2e/test_cli_grammar_selection.py`（C 树含 include 边 / 混合入口拒绝）。
+
 ### Added
 - **0.1.5 解析派生数据预算（R1，2026-11-18）**：按外部评审的解析侧建议，把"纯函数派生
   数据每次调用重算"一次清掉：FOLLOW 预编译索引（`build_follow_index`，原 `token_in_follow`

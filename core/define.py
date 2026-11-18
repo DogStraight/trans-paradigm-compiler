@@ -115,6 +115,21 @@ DEFAULT_EXT_DIRS: list[str] = _tpc_meta["grammar"]["ext_dirs"]
 # 核心语法规则目录（来自 tpc.toml [grammar]）
 DEFAULT_RULES_DIR: str = _tpc_meta["grammar"]["rules_dir"]
 
+# CLI 语言分流表（config/tpc_config.json `languages` 段）：扩展名 → 语言包目录。
+# 这是**用户项目数据**（不是引擎语言知识）：CLI 只是按表选包；未列出的扩展名回落默认包。
+LANGUAGE_PACKS: dict[str, str] = {
+    str(ext).lower(): str(pack)
+    for ext, pack in (_tpc_meta.get("languages") or {}).items()
+}
+
+
+def grammar_pack_for_path(path: str) -> str:
+    """源文件路径 → 语言包目录（无映射 → 空串，调用方回落默认包）。"""
+    import os
+
+    ext = os.path.splitext(path)[1].lower()
+    return LANGUAGE_PACKS.get(ext, "")
+
 
 class Token:
 
