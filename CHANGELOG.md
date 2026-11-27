@@ -71,6 +71,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   验证：`tests/e2e/test_cli_grammar_selection.py`（C 树含 include 边 / 混合入口拒绝）。
 
 ### Added
+- **0.1.5 块 6（renderer layout schema 校验，2026-11-27）**：新增
+  `renderer/primitives/schema.py::validate_layouts`，在**布局加载期**（`Renderer.__init__`）
+  递归校验逐原语参数类型/取值：`ref`/`join`/`group`/`line`/`opt`/`align`/`fill`/
+  `soft`/`break`/`hard_break`/`line_suffix`/`suffix_when`/`when`/`indent`/`intent`；
+  `intent` 按意图词表（compact/wrap/align/anchor）校验其参数；`line` 三态换行与
+  `tail {text,break}` 特例单独处理。非法 → `ConfigError` 点名节点/字段/期望类型
+  （不再在渲染期静默成 None/TypeError）。合法布局零行为变化：verilog 247 / c 124 /
+  c4 13 / yaml 25 个 node_type 全部通过；`tests/engine/renderer` + 渲染相关
+  **327 passed**。判据 `tests/engine/renderer/test_layout_schema.py`（21 条：
+  类型/取值/未知原语/`Renderer` 构造期接线 + 真实布局）。
 - **0.1.5 解析派生数据预算（R1，2026-11-18）**：按外部评审的解析侧建议，把"纯函数派生
   数据每次调用重算"一次清掉：FOLLOW 预编译索引（`build_follow_index`，原 `token_in_follow`
   线性扫成员）；`_prod_refs_block` 规则级结果缓存；`_get_prod_features` 键改为

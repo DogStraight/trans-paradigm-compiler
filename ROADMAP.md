@@ -212,11 +212,8 @@
 
 > P5 六项全部落地（历史见 git log / ADR-0006）。残留缺口评估见
 > `renderer/renderer_architecture.md`「功能缺口评估」+ `grammar/verilog/plugins/formatter/README.md`
-> 「世界 B 边界」。唯一未闭环后续：
+> 「世界 B 边界」。剩余后续：
 
-- [ ] **Layout TOML schema 校验**（`renderer/renderer_architecture.md` 缺口 5）：布局表达式
-      错误（拼错原语键/类型）静默降级为 None，与 fail-fast 精神相悖——可加布局 schema 校验
-      （渲染增强侧，非配置加载主路径）
 - [ ] **与外部格式化器的排版对拍**：token 序列对拍已由 C 包保真判据 7 覆盖（内容级、
       语言无关），"与 clang-format/verible 的**排版**对拍"仍未做（属验证面，非缺陷）
 

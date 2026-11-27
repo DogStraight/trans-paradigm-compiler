@@ -14,6 +14,7 @@ from core.define import CHILDREN_FIELD, Node
 from transform.normalizer import normalize_ast
 from .doc import Doc, layout
 from .primitives import eval_expr
+from .primitives.schema import validate_layouts
 from .node_renderer import render_node, render_inline, render_body, resolve_items
 from .loader import load_layouts, load_style
 
@@ -32,6 +33,8 @@ class Renderer:
         # 由调用方从 lexer 取——见 Lexer.line_terminating_comment_starts）
         self._line_comment_starts = line_comment_starts
         load_layouts(rules_dir, self._layouts)
+        # 块 6：布局 schema 校验（加载期一次；非法类型/取值 fail-fast）
+        validate_layouts(self._layouts)
         self._apply_style(rules_dir)
         # 布局合并缓存 {(parent_type, child_type): merged_layout}
         self._merged_layout_cache: dict[tuple[str, str], dict] = {}

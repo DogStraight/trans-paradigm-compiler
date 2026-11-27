@@ -257,13 +257,13 @@ ADR-0006 边界分析提出的五条理论边界，世界 A 相关四条落地�
 
 **不可接受/需后续关注：**
 
-5. **Layout TOML 无 schema 校验**：布局表达式错误（**类型**错、分支形态错）静默
-   降级为 None，不报错。**部分已收**（2026-09-25）：① 认不出的**键**（拼错/用了
-   引擎没有的原语）由 `eval_expr` **直接报 `ConfigError`**（点名牌出的键与已知原语）
-   ——此前静默返回 None、整块布局无声消失；② `when` 原语的声明形态非法（非表 /
-   缺 `attr` / 条件键不是恰好一个）同样 fail-fast；③ 仓库侧词汇漂移由
-   `tools/config_sites.py check` + 门禁 `tests/policy/test_config_sites.py` 守。
-   **仍缺**：逐原语的类型/取值 schema（`{line = "str"}` 这类）——P3 声明式 schema 落点。
+5. **Layout TOML schema 校验 ✅ 已闭环（2026-11-27，0.1.5 块 6）**：未知键/`when`
+   形态此前已 fail-fast（2026-09-25）；本轮补 `renderer/primitives/schema.py::validate_layouts`，
+   在**布局加载期**递归校验逐原语参数类型/取值（`intent` 意图词表、`line` 三态、
+   `tail {text,break}` 特例），非法 → `ConfigError` 点名节点/字段/期望类型；
+   合法布局（verilog 247 / c 124 / c4 13 / yaml 25 个 node_type）渲染字节不变。
+   判据：`tests/engine/renderer/test_layout_schema.py`（非法类型/取值/未知原语/
+   `Renderer` 构造期接线 + 真实布局全通过）。
 
 6. **c4/yaml intent 迁移**：c4 ArgumentList 已随 verilog 批量迁移落地
    （023d939，共 12 处）；yaml 布局经实证**无列表 join 形态**——MappingEntry/
