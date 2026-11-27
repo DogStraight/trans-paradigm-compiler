@@ -53,6 +53,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   语义不变），`test_yaml_plain.py` 增两例（含中文/括号混合）锁住；两个 workflow 不改语义。
 
 ### Changed
+- **docs(gaps)：新增跨包重复实现台账（2026-11-27 审查）**：按作者定义（同一能力两套实现、互不通用）
+  对 `grammar/c` × `grammar/verilog` 做 T4 审查，落 `docs/gaps/gap-cross-pack-duplication.md`
+  （6 真重复 + 4 半重复 + 复现；D1 检查规则激活面 / D2 样式双源 / D3 常量求值 / D4 数字分隔符 /
+  D5 formatter 拼写与输入契约 / D6 空体宏往返均附证据）。`docs/gaps/README.md` 登记 + T3 台账补轴指针。
+  未改产品代码，验证：`check_doc_refs` 与规划文档预算门禁全绿。
+- **docs(gaps)：T4 台账排期 + T3 三处修正（2026-11-27，docs-only）**：`PROGRESS.md` 新增块 10
+  （T4-D1 检查规则激活/元数据面，用户可见缺陷；判据 = `enabled_rules` 复现变静默 + diag 基线码
+  集合不变），0.1.5 刻度分母 9→10；D2–D10 排 0.1.6（`ROADMAP.md`「跨包重复收敛」）。
+  `gap-engine-abstraction-audit.md` 修正 #3（Verilog 无精化基座；`peek` 仅为作用域声明提示、
+  typed_ports 属 transform 插件）与 #13（`[[pipeline.units]]` 不再"仅 Verilog"：c4 也声明）；
+  `gap-language-penetration.md` 残余补 ③ 数字分隔符硬编码（T4-D4）。
 - **gap 档收口清理（2026-11-12）**：按"只记当前仍成立的结论"删除 4 个已收口且已被替代的
   档：`gap-c-typedef-cast`（#49 已实施，决策在 ADR-0024）、`gap-preprocessor-macro-timeline`
   （#51/#52 已收口，结果在 CHANGELOG）、`gap-parser-backtracking`（块 2 收口，已否结论

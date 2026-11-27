@@ -185,7 +185,7 @@ format -9.9%、crc32 -5.0%；AST 指纹相同、lint accuracy 33/33、诊断基�
 | `gap-semantic-elaboration-boundaries` | 同部件（elaboration） | 仅作块 2/3 的**边界约束**（Elaboration 深度/宽度/CDC 为接受范围，不纳入） |
 | 其余（`gap-c-*` 已收口、`gap-feature-scatter`、`gap-engine-abstraction-audit`、`gap-fragment-mode`、本档本体） | — | 不纳入（已收口 / 非本期目标） |
 
-## 0.1.5 刻度（9 块，2026-11-12 立）
+## 0.1.5 刻度（9 块，2026-11-12 立；块 10 = T4-D1，判据见 `gap-cross-pack-duplication.md`）
 
 | # | 块 | 判据（"改前红"） | 止损 |
 |---|---|---|---|
