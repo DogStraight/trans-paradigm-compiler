@@ -53,6 +53,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   语义不变），`test_yaml_plain.py` 增两例（含中文/括号混合）锁住；两个 workflow 不改语义。
 
 ### Changed
+- **docs(strategy)：启发式检查语料路线补全（2026-11-27）**：`docs/gaps/gap-heuristic-checks.md`
+  补「语料来源与挖掘方法」——五层来源（开源 lint 规则库 / 公开文献 / 开源仓 git 考古 / 公共
+  问答 / 模型失败样本）+ 五个自造差分 oracle（仿真 vs 综合后网表、Verilator X 模式、多仿真器
+  对照、变异注入、综合报告挖掘）+ 许可合规纪律 + 两个低优先级前置 POC；`ADR-0029` 补
+  「为什么在模型时代依旧有价值」（生成成本下降 ⇒ 保证与审计相对价值上升）；ROADMAP 记 POC。
+  docs-only，验证：`check_doc_refs` 与规划文档预算门禁全绿。
 - **docs(strategy)：验证主线登记（2026-11-27，作者定）**：`docs/decisions/0029-verification-mainline.md`
   记主线转向（0.1.6 起、T4 抽象对齐收口后主投入，对模型生成 RTL 做保证）；
   `docs/gaps/gap-heuristic-checks.md` 记 H1–H4 四类种子错误（近似命名复制错赋值 / 调试信号

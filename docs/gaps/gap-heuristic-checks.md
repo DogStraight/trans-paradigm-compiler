@@ -50,6 +50,37 @@
   证据并真实语料零误报后才可升默认；与 suppress 注释机制兼容；诊断码/severity 走声明式规则表
   （0.1.5 块 10 统一激活面）。
 
+## 语料来源与挖掘方法（2026-11-27 作者肯定路线后补）
+
+厂商不给内部 RTL，但"经验"会以公开形态存在；再叠加自造差分（EDA 工具当 oracle）。按获取
+成本与可信度分五层（链接/版本收集时进 `docs/references.md`，本档只留来源与产出）：
+
+| 层 | 来源 | 产出 | 用法 |
+|---|---|---|---|
+| 1 | 开源 lint 规则库：svlint `RULES.md`、Verible lint 规则与测试、Verilator 告警/`--x-initial` 系列 | 规则判据 + 自带正/反例片段 | 借判据不抄实现；测试片段改写为最小样本 |
+| 2 | 公开文献：Cummings SNUG CDC / 阻塞非阻塞与 latch 经典文；LLM RTL 合成在环失败模式研究；厂商 CDC 应用笔记 | 错误分类 + 修复前后对比 + 判断准则 | 反例重构为最小样本；准则用于误报判定 |
+| 3 | 开源 RTL git 考古：OpenTitan 同步/复位原语与 fix commit、Ibex/CVA6/PULP/picorv32/tv80、`.svlint.toml`/waiver | "修复前 → 修复后"样本对 + 真实语境 | 脚本化关键词/diff 挖掘 + 人工筛 |
+| 4 | 公共问答：Stack Overflow/Electronics SE、Verification Academy、EDA Playground、Reddit r/FPGA | 可运行最小复现 | 人工筛真阳，补齐上下文 |
+| 5 | 模型生成失败样本：公开 RTL 基准输出 + 本仓 LLM 生成 | 目标域真实失败 | lint/sim/synth 判失败 → 样本；与 0.1.6 主线同域 |
+
+**自造证据（差分 oracle，可规模化，不依赖任何厂商数据）**：
+
+- **仿真 vs 综合后网表**：Yosys 出网表，RTL 与门级同 TB 逐周期比对 ⇒ latch/敏感表/阻塞非阻塞/
+  X 依赖类"仿真-综合不一致"；
+- **Verilator X 模式对照**：`--x-initial unique|default|0`、`--x-assign`、`--x-initial-edge`
+  交叉跑 ⇒ 复位缺失/初值错误/X 乐观；
+- **多仿真器对照**：iverilog vs Verilator vs slang 同激励 ⇒ 竞争/未定义行为（TB 采样错边沿等）；
+- **变异注入**：按已知 bug 类注入（改名、删同步器、删 `else`、改位宽），保留合法变体作近邻反例；
+  复用 `tests/fuzz` 基础设施；
+- **综合报告挖掘**：Yosys `stat`/latch 报告/fanout 统计 ⇒ H2/H3 的事实输入。
+
+**许可与合规**：只引用短片段并保留来源/许可；GPL 仓库只做形态研究不衍生；论文/厂商文档引用
+事实与判断、不整段复制；不引入 NDA/内部材料，所有样本须仓内可复现。
+
+**前置 POC（低优先级，不占主线；0.1.5/0.1.6 间隙做）**：① 开源仓考古脚本（关键词 + diff
+提取 + 人工筛）；② Yosys 门级差分 harness。出口 = 首批语料（每族 ≥3 真阳 + ≥5 反例）与
+误报基线方法；达不到不立项。
+
 ## 与相邻面分工
 
 - **外部 checker（P2.6）**：成熟工具已有能力优先接入，启发式只补盲区；两者共享诊断归一模型。
