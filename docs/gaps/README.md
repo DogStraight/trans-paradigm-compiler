@@ -67,6 +67,7 @@
 | `gap-c-semantic-base.md` | C 语义基座（**已收口**：parser `_ScopeStack` + analyze 期 `c_symbols`；历史/决策见 ADR-0024 与 CHANGELOG #49–#57） |
 | `gap-c-preprocessor-scope.md` | C 预处理器范围基线（A1/A2 已交付；本档只留现行范围裁定 + 扩展排除 + 4 处机制级边界） |
 | `gap-verification-engineering.md` | 验证与工程边界（sample-driven/吞吐/增量/覆盖） |
+| `gap-heuristic-checks.md` | 启发式语义/工程检查（模型生成代码保证；0.1.6 起主线方向；H1–H4 种子族 + 疑难杂症语料基底，未立项） |
 | `gap-engine-abstraction-audit.md` | 引擎能力面审查台账（T3 完成：能力×语言矩阵 + 每条证据；ADR-0022 指定台账） |
 | `gap-cross-pack-duplication.md` | 跨包重复实现（T4：同一能力两套可执行载体、互不通用；2026-11-27 审查 6 真 + 4 半 + 复现） |
 | `gap-fragment-mode.md` | 片段模式（P0/P1 已落地；本档现为**契约/退出判据**，过程历史见 CHANGELOG/git log） |

@@ -107,7 +107,8 @@
   `decisions/0024-two-phase-lint-prescan-retirement.md`、
   `decisions/0025-discovery-rule-derivation.md`、`decisions/0026-fragment-mode-islands.md`、
   `decisions/0027-unit-graph-multi-root.md`、
-  `decisions/0028-elaboration-consumes-unit-graph.md`。
+  `decisions/0028-elaboration-consumes-unit-graph.md`、
+  `decisions/0029-verification-mainline.md`。
 - **长期暂缓项/触发条件（策略）** → `decisions/` 的**策略型 ADR**（"长期项不列待办" +
   「结论/为什么不做/触发条件」表，现存 `decisions/0021-long-term-deferral-strategy.md`）；
   **不进 TODO**——触发出现时按体量取回 TODO/ROADMAP，

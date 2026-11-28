@@ -53,6 +53,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   语义不变），`test_yaml_plain.py` 增两例（含中文/括号混合）锁住；两个 workflow 不改语义。
 
 ### Changed
+- **docs(strategy)：验证主线登记（2026-11-27，作者定）**：`docs/decisions/0029-verification-mainline.md`
+  记主线转向（0.1.6 起、T4 抽象对齐收口后主投入，对模型生成 RTL 做保证）；
+  `docs/gaps/gap-heuristic-checks.md` 记 H1–H4 四类种子错误（近似命名复制错赋值 / 调试信号
+  无扇出被综合裁剪 / 单一驱动扇出·时序能量不足 / CDC 约束不足）与疑难杂症语料收集纪律
+  （先收集后立项、真阳 + 近邻反例 + 误报基线、默认 opt-in、语言知识落语言包）；
+  ROADMAP 加「验证主线」节 + gaps/README 登记 + docs/README ADR 导航 + MODEL_INDEX 行。
+  未改产品代码，验证：`check_doc_refs` 与规划文档预算门禁全绿。
 - **docs(gaps)：新增跨包重复实现台账（2026-11-27 审查）**：按作者定义（同一能力两套实现、互不通用）
   对 `grammar/c` × `grammar/verilog` 做 T4 审查，落 `docs/gaps/gap-cross-pack-duplication.md`
   （6 真重复 + 4 半重复 + 复现；D1 检查规则激活面 / D2 样式双源 / D3 常量求值 / D4 数字分隔符 /
