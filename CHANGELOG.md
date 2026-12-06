@@ -22,6 +22,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 > 未发布变更（下一版）。
 
 ### Fixed
+- **布局 schema 两个全局表漏登记（2026-12-06，smoke 门禁自查）**：块 6 的
+  `renderer/primitives/schema.py` 新增 `_SPECS` / `_VALIDATORS` 两张模块级表，未进
+  `core/global_state.py` 登记表 ⇒ `tests/policy/test_global_state_coverage.py::test_no_unregistered_globals`
+  在 HEAD 上红（smoke 一并红）。按性质登记为 `CONSTANT`（import 期装配的字面量/校验器表，运行期
+  只读）。判据：该门禁由红转绿（`pytest tests/policy/test_global_state_coverage.py` 13 passed）。
 - **CI test 矩阵 6h 挂起（2026-11-12 实测，2026-11-15 修）**：两个 0.1.4 release push 的 CI
   `test` 矩阵在 `Run full test suite` 步骤挂满 6h 后被取消（run 43199053783 / 43199334331；
   wheel-install 矩阵全绿，nightly 顺序档 11-12~14 全 PASS）。日志根因：
