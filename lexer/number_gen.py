@@ -193,11 +193,7 @@ class _PatternBuilder:
     def _digit_loop_states(self) -> list[int]:
         """有"数字自环"的态（= 一个数字序列已吃到至少一位数字的位置）。"""
         return sorted(
-            {
-                src
-                for (src, cat), dst in self.transitions.items()
-                if src == dst and cat != "underscore"
-            }
+            {src for (src, _cat), dst in self.transitions.items() if src == dst}
         )
 
     def _expand_digit_separator(self) -> None:
@@ -206,8 +202,8 @@ class _PatternBuilder:
         形状：`S --sep--> S'`（S' **不是**接受态）、`S' --digit--> S`。故分隔符必须
         夹在数字之间：`1'` 的分隔符不并入 token、`1''0` 在第二个分隔符处断开，
         而 `1'000` 每吃一位数字就回到自环态继续。
-        只对**数字自环态**展开（十进制位 / 小数位 / 指数位 / 各进制值态）——下划线
-        不参与（`1_'000` 属宽进口径：位置合法性归约束层，同 `1ff`）。
+        只对**数字自环态**展开（十进制位 / 小数位 / 指数位 / 各进制值态）——
+        位置合法性不在词法层判定（宽进口径，同 `1ff`）。
         撞键（该态已有同类别出边）/ 字符无类别 → ConfigError（不静默丢掉声明）。
         """
         if not self.digit_separator:
@@ -227,7 +223,7 @@ class _PatternBuilder:
             loops = [
                 c
                 for (src, c), dst in self.transitions.items()
-                if src == state and dst == state and c != "underscore"
+                if src == state and dst == state
             ]
             sep_state = self.new_state()
             self.add(state, cat, sep_state)
@@ -258,7 +254,6 @@ class _PatternBuilder:
         else:
             self.digits(start, size_state, 1, 10)
         self.digits(size_state, size_state, 0, 10)
-        self.add(size_state, "underscore", size_state)
         frac_state = self.new_state()          # 小数点后（3.14）
         exp_state = self.new_state()           # e 之后（1e10）
         exp_sign_state = self.new_state()      # e+ / e- 符号后
@@ -266,14 +261,12 @@ class _PatternBuilder:
         self.add(size_state, "dot", frac_state)
         self.add(size_state, "eE", exp_state)
         self.digits(frac_state, frac_state, 0, 10)
-        self.add(frac_state, "underscore", frac_state)
         self.add(frac_state, "eE", exp_state)
         self.accepting.add(frac_state)
         self.add(exp_state, "sign", exp_sign_state)
         self.digits(exp_state, exp_digit_state, 0, 10)
         self.digits(exp_sign_state, exp_digit_state, 0, 10)
         self.digits(exp_digit_state, exp_digit_state, 0, 10)
-        self.add(exp_digit_state, "underscore", exp_digit_state)
         self.accepting.add(exp_digit_state)
         # size 态本身是接受态：十进制整数（7 / 123 / 0 等）
         self.accepting.add(size_state)
@@ -293,7 +286,6 @@ class _PatternBuilder:
         self.add(start, "dot", after_dot)
         self.digits(after_dot, digits, 0, 10)
         self.digits(digits, digits, 0, 10)
-        self.add(digits, "underscore", digits)
         exp_state = self.new_state()
         exp_sign_state = self.new_state()
         exp_digit_state = self.new_state()
@@ -302,7 +294,6 @@ class _PatternBuilder:
         self.digits(exp_state, exp_digit_state, 0, 10)
         self.digits(exp_sign_state, exp_digit_state, 0, 10)
         self.digits(exp_digit_state, exp_digit_state, 0, 10)
-        self.add(exp_digit_state, "underscore", exp_digit_state)
         self.accepting.add(digits)
         self.accepting.add(exp_digit_state)
 
@@ -347,7 +338,6 @@ class _PatternBuilder:
             if cat == "xz":
                 continue
             self.add(cur, cat, cur)
-        self.add(cur, "underscore", cur)
         self.accepting.add(cur)
 
     def build_multi_prefix(
@@ -422,13 +412,11 @@ class _PatternBuilder:
                     self.add(sign_after_state, cat, value_state)
                 for vcat in _value_cats(radix, value_allow):
                     self.add(value_state, vcat, value_state)
-                self.add(value_state, "underscore", value_state)
                 self.accepting.add(value_state)
             return
         radix = value_digits.get(base_prefix[-1].lower(), "dec")
         for vcat in _value_cats(radix, value_allow):
             self.add(sign_after_state, vcat, sign_after_state)
-        self.add(sign_after_state, "underscore", sign_after_state)
         self.accepting.add(sign_after_state)
 
 

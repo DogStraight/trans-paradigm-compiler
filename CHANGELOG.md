@@ -58,6 +58,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   语义不变），`test_yaml_plain.py` 增两例（含中文/括号混合）锁住；两个 workflow 不改语义。
 
 ### Changed
+- **T4-D4 数字分隔符声明化（2026-12-06）**：删除引擎数字 DFA 里**无条件挂载**的
+  `underscore` 自环（`number_gen.build_size` / `build_lead_dot` / `_close_prefix_value` /
+  `build_value_states`）与 `number_runner` 里的 `_` 特判（连续下划线断开 / 尾随修剪）——
+  分隔符现在完全由 `[[number.based]].digit_separator` 声明驱动。Verilog 在
+  `grammar/verilog/base/_number.toml` 四个形态声明 `digit_separator = "_"`，
+  `1_000` / `32'hdead_beef` 仍是单 token；C/C23（只声明 `'`）不再把 `1_000` 当数字
+  token（`_` 本就不是 C 分隔符）。判据：
+  `tests/engine/lexer/test_number_digit_separator.py::TestSeparatorIsDeclarationOnly`
+  （缺陷态回灌 1 行硬编码 → **5 failed**；修复后全绿），
+  `tests/engine/lexer` + 四语言包 **2043 passed**。
 - **docs(strategy)：启发式检查语料路线补全（2026-11-27）**：`docs/gaps/gap-heuristic-checks.md`
   补「语料来源与挖掘方法」——五层来源（开源 lint 规则库 / 公开文献 / 开源仓 git 考古 / 公共
   问答 / 模型失败样本）+ 五个自造差分 oracle（仿真 vs 综合后网表、Verilator X 模式、多仿真器

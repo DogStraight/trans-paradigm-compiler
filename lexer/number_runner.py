@@ -76,10 +76,8 @@ class _ConfigNumberRunner:
         return set(pat.base_states.values()) or pat.accepting
 
     @staticmethod
-    def _should_break(ch: str, prev_underscore: bool, after_space: bool) -> bool:
-        """当前字符是否直接终止扫描：连续下划线 / 跨空格的三元 `?` 基值。"""
-        if ch == "_" and prev_underscore:
-            return True
+    def _should_break(ch: str, after_space: bool) -> bool:
+        """当前字符是否直接终止扫描：跨空格的三元 `?` 基值。"""
         return after_space and ch == "?"
 
     @staticmethod
@@ -90,13 +88,14 @@ class _ConfigNumberRunner:
 
     @staticmethod
     def _token_before(text: str, start_pos: int, last_accept: int) -> tuple[str, int]:
-        """截取到最近接受位并去掉尾随下划线；无接受位/修剪后为空 → ("", start_pos)。"""
+        """截取到最近接受位；无接受位 → ("", start_pos)。
+
+        分隔符子图里"已吃分隔符未吃数字"的态不是接受态（见 number_gen），
+        故尾随分隔符天然不并入 token，无需在这里按字符修剪。
+        """
         if last_accept <= start_pos:
             return "", start_pos
-        trimmed = text[start_pos:last_accept].rstrip("_")
-        if trimmed:
-            return trimmed, start_pos + len(trimmed)
-        return "", start_pos
+        return text[start_pos:last_accept], last_accept
 
     def _run_pattern(
         self, pat: NumberPattern, text: str, start_pos: int
@@ -107,7 +106,6 @@ class _ConfigNumberRunner:
         state = pat.start_state
         i = start_pos
         last_accept = start_pos
-        prev_underscore = False
         after_space = False
 
         # 允许空格跳过（'h/'d/'b/'o 后 32'h ffff_ffff）：仅引号类形态
@@ -116,7 +114,7 @@ class _ConfigNumberRunner:
 
         while i < len(text):
             ch = text[i]
-            if self._should_break(ch, prev_underscore, after_space):
+            if self._should_break(ch, after_space):
                 break
             # value 态后允许空格（32'h ffff_ffff）——仅形态声明允许时
             if allow_space and state in value_states and ch in _SPACE_CHARS:
@@ -128,7 +126,6 @@ class _ConfigNumberRunner:
             if nxt is None:
                 break
             state = nxt
-            prev_underscore = ch == "_"
             i += 1
             if state in pat.accepting:
                 last_accept = i

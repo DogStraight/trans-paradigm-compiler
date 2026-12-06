@@ -44,6 +44,28 @@ C_CFG = [
 # 同一份声明**去掉分隔符键**（= 基线档的切分行为，用作对照）
 C_CFG_NO_SEP = [{k: v for k, v in c.items() if k != "digit_separator"} for c in C_CFG]
 
+# Verilog 风格（下划线分隔符；0.1.5 D4：由语言包声明，引擎不再硬编码 `_`）
+V_CFG = [
+    {
+        "name": "v_width",
+        "size": {"digits": "nonzero"},
+        "base_prefix": "'",
+        "bases": ["h"],
+        "value_digits": {"h": "hex"},
+        "value_allow": ["x", "z", "?"],
+        "value_allow_space": True,
+        "digit_separator": "_",
+    },
+    {
+        "name": "v_dec",
+        "size": {"digits": "any"},
+        "base_prefix": "none",
+        "value_digits": {"d": "dec"},
+        "value_allow": [],
+        "digit_separator": "_",
+    },
+]
+
 
 def _run(src: str, cfgs=C_CFG) -> str:
     runner = build_number_runner(cfgs)
@@ -154,3 +176,27 @@ class TestDigitSeparatorScan:
         assert _run("0x'1") == "0x'1"
         assert _run("1.'5") == "1.'5"
         assert _run("1.'5", C_CFG_NO_SEP) == "1."
+
+
+class TestSeparatorIsDeclarationOnly:
+    """0.1.5 D4：分隔符完全由声明驱动，引擎不再无条件挂 `_` 转移。
+
+    改前红：C/C23 声明（只有 `'`）下 `1_000` 仍被硬编码的 `_` 自环拼成单 token；
+    改后必须按声明断开。Verilog 侧由 `grammar/verilog/base/_number.toml`
+    `digit_separator = "_"` 声明保住 `1_000`（引擎单测用 V_CFG 锁住）。
+    """
+
+    @pytest.mark.parametrize("cfgs", [C_CFG, C_CFG_NO_SEP])
+    def test_undeclared_underscore_splits(self, cfgs):
+        """未声明 `_` 的语言包：`1_000` 在 `_` 处断开（C 标准里 `_` 不是分隔符）。"""
+        assert _run("1_000", cfgs) == "1"
+
+    def test_verilog_declaration_keeps_underscore(self):
+        """声明 `digit_separator = "_"` 后：`1_000` / 基值下划线仍是单 token。"""
+        assert _run("1_000", V_CFG) == "1_000"
+        assert _run("32'hdead_beef", V_CFG) == "32'hdead_beef"
+
+    @pytest.mark.parametrize("src", ["1_", "1__2"])
+    def test_trailing_and_double_separator_not_merged(self, src):
+        """分隔符必须在数字之间：尾随/连续分隔符不并入 token（声明驱动同样成立）。"""
+        assert _run(src, V_CFG) == "1"

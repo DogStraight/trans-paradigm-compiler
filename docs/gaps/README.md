@@ -69,7 +69,7 @@
 | `gap-verification-engineering.md` | 验证与工程边界（sample-driven/吞吐/增量/覆盖） |
 | `gap-heuristic-checks.md` | 启发式语义/工程检查（模型生成代码保证；0.1.6 起主线方向；H1–H4 种子族 + 语料来源/差分挖掘，未立项） |
 | `gap-engine-abstraction-audit.md` | 引擎能力面审查台账（T3 完成：能力×语言矩阵 + 每条证据；ADR-0022 指定台账） |
-| `gap-cross-pack-duplication.md` | 跨包重复实现（T4：D2–D10 同一能力两套可执行载体、互不通用；2026-11-27 审查 6 真 + 4 半，剩余 5 真 + 4 半） |
+| `gap-cross-pack-duplication.md` | 跨包重复实现（T4：D2–D3、D5–D10 同一能力两套可执行载体、互不通用；2026-11-27 审查 6 真 + 4 半，剩余 4 真 + 4 半） |
 | `gap-fragment-mode.md` | 片段模式（P0/P1 已落地；本档现为**契约/退出判据**，过程历史见 CHANGELOG/git log） |
 | `gap-unit-graph.md` | unit graph 内置化（块 5 已实现：多入口多根森林 + `check` 多入参 + `--json` 图出口；边 kind = 语言包词汇（`[[unit_graph.edges]]`，能力 `unit_graph.edges.v2`）；P2 自动推 roots 留档） |
 | `gap-incremental-parse.md` | 增量解析（块 7 P1 最小前置：同文件**单顶层单元**重解析 + 保守回退 + 编辑器接口；跨文件语义传播/常驻 watch 归 v0.2 P3.4） |

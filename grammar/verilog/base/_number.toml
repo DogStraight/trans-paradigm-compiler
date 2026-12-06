@@ -13,6 +13,8 @@
 #   value_digits    base 字母 → 进制（dec/bin/oct/hex）
 #   value_allow     value 中允许的特殊字符（x/z/?）
 #   value_allow_space   value 前允许空格（如 32'h ffff_ffff）
+#   digit_separator    数字位分隔符（IEEE 1364-2005 的 `_`：1_000 / 32'hdead_beef；
+#                      声明驱动——引擎不再硬编码下划线，0.1.5 D4）
 
 [[number.based]]
 name = "verilog_width_signed"
@@ -23,6 +25,7 @@ bases = ["d", "b", "o", "h"]
 value_digits = { d = "dec", b = "bin", o = "oct", h = "hex" }
 value_allow = ["x", "z", "?"]
 value_allow_space = true
+digit_separator = "_"
 
 [[number.based]]
 name = "verilog_width"
@@ -32,6 +35,7 @@ bases = ["d", "b", "o", "h"]
 value_digits = { d = "dec", b = "bin", o = "oct", h = "hex" }
 value_allow = ["x", "z", "?"]
 value_allow_space = true
+digit_separator = "_"
 
 [[number.based]]
 name = "verilog_unsized"
@@ -41,6 +45,7 @@ bases = ["d", "b", "o", "h"]
 value_digits = { d = "dec", b = "bin", o = "oct", h = "hex" }
 value_allow = ["x", "z", "?"]
 value_allow_space = true
+digit_separator = "_"
 
 [[number.based]]
 name = "verilog_dec"
@@ -53,3 +58,4 @@ base_prefix = "none"
 bases = []
 value_digits = { d = "dec" }
 value_allow = []
+digit_separator = "_"

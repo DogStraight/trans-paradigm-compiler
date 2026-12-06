@@ -1,6 +1,6 @@
 # Gap — 跨包重复实现（同一能力两套可执行载体、互不通用）
 
-- 状态：**未闭环**（D2–D10：5 项真重复 + 4 项半重复；**→ 0.1.6 架构轴**，
+- 状态：**未闭环**（D2–D3、D5–D10：4 项真重复 + 4 项半重复；**→ 0.1.6 架构轴**，
   排期顺序见 `ROADMAP.md`「跨包重复收敛」）
 - 关联：`gap-engine-abstraction-audit.md`（T3 台账——本档补「跨包重复实现」轴）；`gap-language-penetration.md`（相邻：引擎持语言语义）；`gap-feature-scatter.md`（P-A 同一事实多处登记）
 - 参照：—
@@ -16,7 +16,7 @@
 2. 互不通用：改一门语言不动另一门；第三门语言只能二选一或抄写；
 3. 有可证伪证据（最小复现命令或探针）；只有代码阅读的记「观察，未复现」。
 
-**结论级别 `partial`**：D2/D4/D5b/D6 有自有复现，其余为代码/配置面确证或评审探针（未跑全量）。
+**结论级别 `partial`**：D2/D5b/D6 有自有复现，其余为代码/配置面确证或评审探针（未跑全量）。
 本轮**未**覆盖：c4/yaml 与两主包的重复（仅作参照）、性能面、第三方生态输入。
 
 ## 台账（T4：2026-11-27）
@@ -25,7 +25,6 @@
 |---|---|---|---|---|---|
 | D2 | 语言样式/页宽 | renderer `[style]` 单套 | renderer `[style]` + `[formatter.style]` + linter `[style_check]` | 真重复（声明面） | 高 |
 | D3 | 整型常量表达式求值 | 引擎 `[condition]` + `condition.py` | 包内 3 套 Python 求值器 | 真重复（算法） | 高 |
-| D4 | 数字分隔符 | `[[number.based]].digit_separator` 声明 | 引擎硬编码 `_` 转移 | 真重复 + 语言知识进引擎 | 高 |
 | D5 | 格式化的注释/指令拼写与输入契约 | renderer 声明驱动（`comment_syntax`） | formatter 硬编码 8+ 处；ifdef 家族生产不可达 | 真重复（两套输入契约） | 高·复现（D5b） |
 | D6 | 空体宏调用往返 | 无策略（默认 splice） | `macro_policy` Python 策略 | 单套实现·不可复用 | 高·复现 |
 | D7 | 符号声明 | `c_symbol_collect` + parser `register` | 引擎 `symbol_declare`（scope 推断） | 半重复（两套词汇） | 中 |
@@ -33,7 +32,7 @@
 | D9 | linter 检查挂载 | 顶层 `[macro_syntax]`（无条件调用） | `[linter]` 键（scanner 硬编码注册） | 半重复（两套协议） | 中 |
 | D10 | 跨文件单元/定义索引 | 图只有 include 边、无定义索引 | `module_index` → 图 definitions + 检查直读 | 半重复（一个能力三条消费路径） | 中·探针 |
 
-## 真重复（D2–D6）
+## 真重复（D2–D3、D5–D6）
 
 ### D2. 语言样式/页宽声明
 - Verilog 三处：renderer `indent=4/max_inline=40`（`grammar/verilog/base/_style.toml:5`）→`renderer/loader.py:78`；
@@ -50,12 +49,6 @@
   （`_ChainedConstParser`，注释自认"与 `_ConstExprParser` 差别只在叶子形态"；结构重复处置 B-C4）。
 - **互不通用**：引擎那份绑宏展开/`defined` 上下文；包内三份把文法/优先级写死、只吃 params，无共享入口。
 - **方向**：抽引擎"整型常量表达式求值"原语（声明算子/字面量 + 符号解析回调），C 的 `[condition]` 与 V 的算子声明同形，checks/elaboration 共用。
-
-### D4. 数字分隔符（同时是语言知识进引擎）
-- 引擎无条件给数字状态挂 `underscore` 转移（`lexer/number_gen.py:261-431`、`lexer/number_runner.py:79`）；
-  C23 的 `'` 走声明 `digit_separator`（`lexer/number_gen.py:475`、`grammar/c/plugins/c23/_number_c23.toml:25`）。
-- **互不通用且互斥**：把 `_` 写成 `digit_separator` 会与硬编码转移撞键报 `ConfigError`（`number_gen.py:224`）。
-- **方向**：删硬编码，Verilog 声明 `digit_separator="_"`（多分隔符则扩成字符集）；判据 = 声明不撞键且 `1_000` 仍单 token。
 
 ### D5. formatter 的注释/指令拼写与输入契约
 - **(a) 拼写**：formatter 硬编码 `//`、`/* */`、`` `ifdef`` 共 8+ 处（`.../formatter/boundary.py:812`、`passes/column_align.py:115`、
@@ -125,7 +118,7 @@
   「include 机制真实」冲突（2026-11-27 实测：内容在流里，渲染期"剪枝不完整 ⇒ 整文件原文输出"
   退化为保真问题，非未包含）——待二档择一修正，本档不复制结论。
 - 已同步（2026-11-27，只落目标档）：T3 台账事项（#3 peek/typed_ports、#13 units 表述）已写入
-  `gap-engine-abstraction-audit.md`，D4 已写入 `gap-language-penetration.md`；本档不再复述修正文本。
+  `gap-engine-abstraction-audit.md`；本档不再复述修正文本。
 
 ## 关联条目
 
@@ -133,4 +126,4 @@
 - 复现入口：D6 见本文命令；D5b 见 `grammar/verilog/plugins/formatter/passes/ifdef.py` 的 spy 探针（临时脚本，未入库）
 - 机制文档：`renderer/renderer_architecture.md`（世界 A/B 接受面）、`core/engine_capabilities.py`（能力面）、
   `core/check_registry.py` + `analyzer/checks.py`（检查规则框架）、`core/component_protocol.md`（能力插件契约）
-- 排期：D2–D10 = 0.1.6（`ROADMAP.md`「跨包重复收敛」）。
+- 排期：D2–D3、D5–D10 = 0.1.6（`ROADMAP.md`「跨包重复收敛」）。
