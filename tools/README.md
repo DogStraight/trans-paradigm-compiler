@@ -14,6 +14,7 @@
 | 算结构性改动收益、判主线是否收口 | `structural_score.py` |
 | 看"加一个功能要碰几处" | `feature_sites.py` |
 | 查"引擎语义一改，哪些语言包配置要跟着改" | `config_sites.py` |
+| 验证"块 4 同进程解析缓存上限"（块 4 前置 POC） | `warm_cache_poc.py` |
 | 怀疑门禁失灵（门禁还在不在握着东西） | `check_gate_efficacy.py` |
 | 找冗余文件/草稿残留/悬空引用 | `scan_redundant.py` |
 | 找同构重复的测试用例 | `scan_test_redundancy.py` |
@@ -72,6 +73,7 @@
 - `c_acceptance.py` — C 包接受面扫描：45 条构造逐条试解析，报"进 AST / 空 AST / 词法抛错"。**空洞是无声的**。见 `docs/gaps/gap-language-pack-scope.md`。
 - `render_coverage.py` — 渲染覆盖率盘点：哪些规则带 `layout`/`body`。引擎对无布局规则**静默输出空串**。见 `docs/gaps/gap-language-pack-scope.md`。
 - `threshold_sweep.py` — **通用数值旋钮 sweep 量具**（只出原始表，不出结论）：`--runner module:function` 接任意旋钮/目标量；`--selftest` 证明表随旋钮变化；`--incremental` 用真实语料出增量闸门的原始表（片段=AST 所有带 span 节点，`--history N` 并入真实提交 diff 分位，多轮离散度）。外部性：语料分离由调用方保证、不输出阈值建议。见 `docs/gaps/gap-incremental-parse.md`「阈值 sweep」。
+- `warm_cache_poc.py` — **块 4 前置 POC**（只测上限、不实现生产缓存）：冷跑 vs 同进程复用 `FileResult`（跳过 discover/parse）的 tv80 check 计时，判据 = 诊断码集合相等且热跑 < 冷跑 50%；**先烧 CPU 到频率稳态**（首跑 Boost 会假加速）。见 `docs/gaps/gap-semantic-performance.md`「块 4 POC」。
 
 ### 4. 诊断与实验
 

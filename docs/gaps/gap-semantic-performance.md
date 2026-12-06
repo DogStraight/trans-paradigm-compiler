@@ -97,34 +97,12 @@ nightly 入口 `--compare`。口径/命令见 `tests/perf/README.md`；本档 20
 问题不是"树大走得慢"（tv80 单次完整遍历仅 **0.12s / 19,650 节点**），而是**小遍历被重复调用**：
 一次 check 内 `iter_nodes` **352,962 次**、`iter_children` **1,216,657 次**，cProfile 下
 `iter_children` tottime 5.8s——每次调用的固定开销（generator + `seen` set + `vars()` 扫描）
-被次数放大。业界对此有 5 类解法：
-
-| 类型 | 代表实现 | 机制 | 代价/边界 |
-|---|---|---|---|
-| **① 单遍访问器/事件分发** | ESLint（规则注册 node-type visitor，一次 `estraverse`）、Clang `RecursiveASTVisitor`、Babel `traverse`、SwiftSyntax visitor | 一次 DFS，按节点类型分发给多个分析；不再"每条规则各扫一遍" | 需要引擎提供统一遍历/分发 API；插件改造面大 |
-| **② 查询图/记忆化派生值** | rust-analyzer（salsa）、rustc queries、增量构建系统 | 分析建为纯函数 `K→V`，结果 memo + 依赖失效；只重算真正读到的输入 | 重（依赖跟踪/失效/取消）；适合长期增量/IDE，不适合一次性 CLI 小改 |
-| **③ 持久化树 + 惰性视图** | Roslyn green/red trees、rust-analyzer rowan CST | green 树不可变、无父指针、跨编辑结构共享；red 视图按需构建并丢弃；rowan 用 cursor 免红节点 memo | 需不可变 AST 契约；tpc 的 AST 在解析/transform/增量重解析中可变，改造最大 |
-| **④ 扁平/数组式 CST + 子节点索引** | tree-sitter（节点是区间+child 数组，随手可跳）、rowan `GreenNode` 的 children `Vec`、Blink DOM first/last/next 指针、LLVM intrusive list | 把"每次扫属性找子节点"换成"直接取子节点数组/指针"；O(1) 子访问，减少每节点固定成本 | 需改节点表示/存储；tpc 的 `vars()` 动态属性模型是当前单节点开销来源 |
-| **⑤ 目的分类索引 / 倒排索引 / 区间** | 编译器/IDE 常见的 declaration index、node-kind 索引；DOM 的 document-order 索引；经典 preorder+subtree 区间 | 一次遍历建 `{节点类型: [节点]}`（或 preorder 数组 + 子树区间），后续按用途 O(1)/O(log n) 查，避免全树重扫 | 索引要在 AST 变更时失效/重建；多一个派生容器要维护 |
-
-**对 tpc 的适配判断**（结合本仓约束：引擎派发 + 插件遍历、AST 可变、无外部依赖、0.1.5 预算）：
-
-1. **主选 = ⑤「目的分类索引」+ ②'「按用途去重」**（作者猜的 1/2）：在 **analyzer 服务层**（不动
-   `core/define.py`）为每个文件/模块建一次 `{node_name: tuple[nodes]}`（可选 preorder 区间做子树
-   查询），检查/精化插件按节点类型取，不再各扫全树；索引在解析/transform 后惰性构建、随文件
-   失效重建。低契约风险，可逐插件迁移，收益直接对应"1.2M 次小遍历"。
-2. **次选 = ④ 的轻量版**：只把 `iter_children` 的"每次 `vars()` 扫描 + seen set"换成
-   **缓存的子节点 tuple**；这是作者猜的 3 的最小形态，但必须定义 AST 变更失效契约（解析器
-   `_production.py:454/:1259` 直接 `setattr(sub_node)`、增量并树、transform 改写都是失效点）。
-3. **暂不选 = ①/②/③ 全量形态**：单遍分发要改插件协议；salsa 式查询图属 P3.4/v0.2 增量
-   语义层；green/red 树要不可变 AST——都不是 0.1.5 能安全落地的。
-4. **不选"纯缓存遍历结果"**：业界的缓存都带**失效域**（salsa 依赖跟踪 / Roslyn green 不变性 /
-   索引重建）；无失效域的"缓存 child list"在本仓可直接写出静默错树（反例已列）。
-
-**调研结论**：作者的 1（缓存+按目的分类）、2（识别热点路径、减少遍历次数）、3（改数据结构/
-分段存储）在业界都成立，但成熟系统不是单用其一，而是**"单遍/索引降低次数 + 扁平子访问降低
-单次成本 + 有失效域的缓存"**组合；对 tpc 当前阶段，**最划算的是 ⑤+②'（索引/按用途收敛），
-不是 ④ 或 ③ 的表示改造**。
+被次数放大。业界 5 类解法（单遍访问器 / 查询图 memo / 持久化树 / 扁平 CST+子索引 / 目的分类索引）
+的取舍：成熟系统不是单用其一，而是"单遍/索引降低次数 + 扁平子访问降低单次成本 + 有
+失效域的缓存"组合；tpc 当前阶段选 **⑤ 目的分类索引 + 按用途去重**（analyzer 服务层、
+可逐插件迁移、低契约风险），不选 ①/②/③ 全量形态（改插件协议/增量语义/不可变 AST），
+也不选**无失效域的纯遍历缓存**（反例：朴素缓存原型诊断 1097→1189）。调研全文见
+CHANGELOG 2026-11-15 与 git log（本档只留结论与块 3b 落地判据）。
 
 ## 0.1.5 块 3b 落地（冻结期 children 缓存，2026-11-15）
 
@@ -160,6 +138,16 @@ format -9.9%、crc32 -5.0%；AST 指纹相同、lint accuracy 33/33、诊断基�
 止损（迁移 3 插件后 ≥4%）未达 ⇒ 回退 C，保留 R1。
 
 **评审留下的"不做"**：全量 packrat/失败记忆化（重复失败仅 3%）/GLR-Earley/salsa；R2 留 0.1.6。
+
+## 0.1.5 块 4 POC（同进程解析缓存上限，2026-12-06）
+
+`tools/warm_cache_poc.py` 只测上限（冷跑 vs 复用 `FileResult` 跳过 discover/parse；
+elaborate/analyze 照常），**先烧 CPU 到频率稳态**——本机首跑吃 Boost 3.5s、稳态 9.5s，
+不烧会把频率加速误当缓存加速。实测 tv80：冷 **9.75s** → 缓存解析 **1.50s**（0.15），
+诊断码集合逐码相等；上限成立，剩余 ~1.5s = elaborate+analyze。生产化仍缺三件事
+（POC 未覆盖）：① 缓存键/失效（path+mtime+size+配置签名；编辑/切语言即失效）；
+② AST 只读契约；③ 编辑路径（POC 是重复读同一文件，不是编辑后增量）。复跑
+`python tools/warm_cache_poc.py --burn 5`。
 
 ## 不做 / 否掉
 

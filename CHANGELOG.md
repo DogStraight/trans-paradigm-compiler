@@ -110,6 +110,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   验证：`tests/e2e/test_cli_grammar_selection.py`（C 树含 include 边 / 混合入口拒绝）。
 
 ### Added
+- **块 4 前置 POC：同进程解析缓存上限（2026-12-06）**：新增 `tools/warm_cache_poc.py`
+  （只测上限、不改生产）：冷跑 vs 同进程复用 `FileResult`（跳过 discover/parse）的
+  tv80 check 计时，判据 = 诊断码集合相等且热跑 < 冷跑 50%。实测 **冷 9.75s → 缓存解析
+  1.50s（0.15）**、诊断逐码相等 ⇒ 块 4 切片 0 的 ≥1.3x/≥1.5x 判据在"同文件重复 check"
+  路径上余量充足；方法学：**先烧 CPU 到频率稳态**（本机首跑吃 Boost 3.5s、稳态 9.5s，
+  不烧会把频率加速误当缓存加速）。生产化仍缺失效键 / AST 只读契约 / 编辑路径（POC
+  未覆盖，见 `docs/gaps/gap-semantic-performance.md`「块 4 POC」）。
 - **CLI 入口一致性（2026-12-06）**：① `tpc format`/`expand`/`trace` 此前固定用默认
   Verilog 包读 `[commands]`，对 C 源会报 `[error] lint failed`（拿 Verilog 语法跑 C）——
   现与 `check`/`lint` 共用 `_resolve_grammar_dirs`，按扩展名选包并把
