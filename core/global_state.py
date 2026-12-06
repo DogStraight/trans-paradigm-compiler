@@ -190,6 +190,7 @@ CONSTANT: dict[str, str] = {
     "lexer.number_gen._CHAR_CATEGORY": "字符类别字面量表",
     "linter.checkers.expression.ExpressionChecker._MAX_DEPTH": "最大递归深度常量",
     "main._CMD_DEFAULTS": "CLI 子命令默认值",
+    "main._SKIP_DIRS": "目录批处理跳过的目录名（字面量）",
     "parser._production._DISPATCH": "节点分发表字面量",
     "parser.rule_selector.SEPARATOR_HANDLERS": "production 分隔符处理器表（模块级字面量）",
     "parser.rule_selector.SUFFIX_MAP": "后缀→节点类型表字面量",
