@@ -1,0 +1,43 @@
+# ============================================================================
+# width_check 插件 — 位宽一致性检查（L2 结构规则，postpass 实现）
+# ============================================================================
+# 规则=数据：W201/W202 的元数据（id/category/severity/default/message）声明
+# 在此 [[checks]] 表；判定由 `_width_check.py` postpass 执行（宽度表达式推断/
+# 位选区间判定，非符号级 kind 分发）。
+#
+# kind = "__postpass__"：哨兵值——声明式符号分发永不命中，规则只由 postpass
+# 经 `analyzer/checks.py::report_rule` 触发。
+#
+# W201 三个报告点（同一规则、三种文案 → `[checks.messages]` 具名变体）：
+#   default  赋值截断（A4 `_check_one`）
+#   port     实例化点端口连接截断（B3 `_check_conn_width`）
+#   override 实例化参数覆盖后目标模块内部赋值重算（B4 `_recheck_one`）
+# W202 三个报告点：default 纯索引越界 / range 区间越界 / slice 切片越界。
+#
+# 默认开（default = true）：宽度截断/位选越界是仿真综合行为未定义的硬风险；
+# 真实语料误报面已进基线（tests/e2e/samples/real/diag_baseline.json）。
+# ============================================================================
+
+[[checks]]
+id = "W201"
+category = "width"
+severity = "warning"
+scope = ["rtl", "tb"]
+kind = "__postpass__"
+message = "赋值宽度截断：RHS {rhs} 位 → LHS {lhs} 位（{target} = {value}）"
+
+[checks.messages]
+port = "端口连接宽度截断：{module}.{port} {port_width} 位 ← 连接 {conn_width} 位（{value}）"
+override = "实例化 '{module}'（参数覆盖后）模块内赋值宽度截断：RHS {rhs} 位 → LHS {lhs} 位（{target} = {value}）"
+
+[[checks]]
+id = "W202"
+category = "width"
+severity = "error"
+scope = ["rtl", "tb"]
+kind = "__postpass__"
+message = "位选越界：{base}[{index}] 超出 {width} 位范围"
+
+[checks.messages]
+range = "位选越界：{base}[{msb}:{lsb}] 超出 {width} 位范围"
+slice = "切片越界：{base}[{index}{op}{extent}] 超出 {width} 位范围"

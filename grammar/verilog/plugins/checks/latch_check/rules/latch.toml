@@ -1,0 +1,21 @@
+# ============================================================================
+# latch_check 插件 — 锁存风险检查（L2 结构规则，postpass 实现）
+# ============================================================================
+# 规则=数据：LC001 的元数据（id/category/severity/default/message）声明在
+# 此 [[checks]] 表；判定由 `_latch_check.py` postpass 执行（组合 always 全
+# 路径 must-assign 分析，非符号级 kind 分发）。
+#
+# kind = "__postpass__"：哨兵值——声明式符号分发永不命中，规则只由 postpass
+# 经 `analyzer/checks.py::report_rule` 触发。
+# 报告点：`_latch_check.py::_check_combinational`（每个存在保持路径的信号一条）。
+#
+# 默认开（default = true）：推断锁存是综合/仿真不一致的硬风险。
+# ============================================================================
+
+[[checks]]
+id = "LC001"
+category = "latch"
+severity = "warning"
+scope = ["rtl", "tb"]
+kind = "__postpass__"
+message = "组合逻辑信号 {signal} 未在所有控制路径上赋值（存在保持路径 → 推断锁存/仿真综合不一致风险）"

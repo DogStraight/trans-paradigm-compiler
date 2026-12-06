@@ -100,6 +100,26 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   验证：`tests/e2e/test_cli_grammar_selection.py`（C 树含 include 边 / 混合入口拒绝）。
 
 ### Added
+- **0.1.5 块 10（检查规则激活/元数据面统一，T4-D1，2026-12-06）**：Verilog 的
+  postpass 检查（CC001/LC001/UN001/W101–W106/WC001/W201/W202/AW001-002/EX001）原先
+  硬编码 code/level/message 且不在 `[[checks]]` 表——`enabled=[]` 关不掉、用户配置
+  `enabled=["CC001"]` 直接 fail-fast、severity 不可覆盖。现：
+  ① 引擎补 `analyzer/checks.py::active_rule_records`（激活集 + `overrides` +
+  `per_file` 的 id→记录，analyzer 级缓存）与 `report_rule`（code/level/message 全取
+  记录；`messages` 具名变体支持同一规则多报告点，缺变体 fail-fast）；规则 schema
+  增加 `messages` 校验；
+  ② 全部 postpass 规则登记进各自 `rules/*.toml`（`kind="__postpass__"` 哨兵），
+  AW001/AW002/W201/W202 的消息模板进表（AW001 与 always.toml 的漂移闭合、AW002
+  模板补 `{signal}`）；
+  ③ C 的 labels postpass 改接同一面（去掉包内 `_active_rules` 副本）。
+  判据：`tests/engine/analyzer/test_check_rule_activation.py`（改前 11 红 → 全绿：
+  `enabled=[]` 静默、用户配置可启用、severity override 生效、message 来自记录）；
+  `tests/policy/test_check_rule_metadata.py`（检查插件不得出现 `context.report`/
+  `code=`/`level=`；`report_rule` 的 id 必须已声明 + 哨兵 kind）。
+  对拍：真实语料诊断基线 5548 条不变、`eval_check_accuracy` 58/58 命中 0 FP、
+  `eval_mutation` 24/24、`eval_check_accuracy` pytest 门禁绿；性能 ratchet
+  `tests/perf/run_perf.py --compare` PASS（tv80_check 7.71s/-1.6%、picorv32 -1.9%、
+  crc32 -3.1%，均在容差内）。
 - **0.1.5 块 6（renderer layout schema 校验，2026-11-27）**：新增
   `renderer/primitives/schema.py::validate_layouts`，在**布局加载期**（`Renderer.__init__`）
   递归校验逐原语参数类型/取值：`ref`/`join`/`group`/`line`/`opt`/`align`/`fill`/

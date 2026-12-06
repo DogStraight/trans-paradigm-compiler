@@ -15,13 +15,19 @@ import re
 
 from core._protocol import CTX_ANALYZED_FILE, CTX_ELABORATION, CTX_INSTANTIATION_SITES
 from core.define import Node, iter_nodes, unwrap_optional
+from analyzer.checks import active_rule_records, report_rule
 from grammar.verilog.plugins.checks._shared import is_parameterized, port_table
 
 _LITERAL_RE = re.compile(r"^\d+'\s*[hdb]?[0-9a-fA-F_]*$")
 
+#: 本插件负责的规则 id（全部声明在 rules/instantiation.toml，kind=__postpass__）
+_RULE_IDS = {"W101", "W102", "W103", "W104", "W105", "W106", "WC001"}
+
 
 def run_inst_check(analyzer, context) -> None:
     """postpass 入口：本文件实例化点 × 全工程模块表 联动检查。"""
+    if not (_RULE_IDS & active_rule_records(analyzer, context).keys()):
+        return  # 全部规则未激活（"不选即关"）：整段联动检查省掉
     module_index = context.extra.get("module_index", {}) or {}
     inst_sites = context.extra.get(CTX_INSTANTIATION_SITES, []) or []
     # 层 2 连接展开来自**本语言包的精化产物**（ADR-0019）：本插件的 `connections` 项按
@@ -37,18 +43,12 @@ def run_inst_check(analyzer, context) -> None:
             continue
         info = module_index.get(mod_name)
         if info is None:
-            context.report(
-                f"实例化的模块 '{mod_name}' 未找到定义"
-                "（同目录/--include 搜索无果，或模块名拼写错误）",
-                code="W101",
-                level="warning",
-                node=site,
-            )
+            report_rule(analyzer, context, "W101", node=site, module=mod_name)
             continue
         related_def = [("模块 '%s' 定义处" % mod_name, info.node)]
-        _check_ports(context, site, info, related_def)
-        _check_params(context, site, info, related_def)
-        _check_missing_ports(context, site, info, related_def, conn_by_inst)
+        _check_ports(analyzer, context, site, info, related_def)
+        _check_params(analyzer, context, site, info, related_def)
+        _check_missing_ports(analyzer, context, site, info, related_def, conn_by_inst)
 
     # inout 端口须 tri（对标 svlint inout_with_tri = Veryl missing_tri，
     # 调研重合刚需第 4 条）——本文件模块定义的 inout 端口检查（遍历
@@ -61,11 +61,11 @@ def run_inst_check(analyzer, context) -> None:
     _check_multi_driver(analyzer, context, connections)
 
 
-def _check_ports(context, site, info, related_def) -> None:
+def _check_ports(analyzer, context, site, info, related_def) -> None:
     """命名端口连接 × 模块端口表（端口表读**精化产物** `port_decls`，ADR-0019）。"""
     ports = port_table(context, info.name)
     for conn in _named_port_conns(site):
-        _check_port_conn(context, conn, info, related_def, ports)
+        _check_port_conn(analyzer, context, conn, info, related_def, ports)
 
 
 def _named_port_conns(site) -> list:
@@ -75,25 +75,22 @@ def _named_port_conns(site) -> list:
     return [c for c in conns or [] if isinstance(c, Node)]
 
 
-def _check_port_conn(context, conn, info, related_def, ports) -> None:
+def _check_port_conn(analyzer, context, conn, info, related_def, ports) -> None:
     """单个命名端口连接：端口存在性（W102）+ 死值字面量（WC001）。"""
     pn = _text(getattr(conn, "port_name", None))
     if not pn:
         return
     port = ports.get(pn)
     if port is None:
-        context.report(
-            f"实例化 '{info.name}' 连接了不存在的端口 '{pn}'",
-            code="W102",
-            level="error",
-            node=conn,
+        report_rule(
+            analyzer, context, "W102", node=conn, module=info.name, port=pn,
             related=related_def,
         )
         return
-    _check_dead_literal(context, conn, port, pn, related_def)
+    _check_dead_literal(analyzer, context, conn, port, pn, related_def)
 
 
-def _check_dead_literal(context, conn, port, pn, related_def) -> None:
+def _check_dead_literal(analyzer, context, conn, port, pn, related_def) -> None:
     """WC001：参数化宽度端口 + 字面量连接（配置敏感死值）。"""
     width = port.get("width_expr") or ""
     if not width or not is_parameterized(width):
@@ -105,19 +102,14 @@ def _check_dead_literal(context, conn, port, pn, related_def) -> None:
     related = list(related_def)
     if decl_node is not None:
         related.append(("端口 '%s' 声明处" % pn, decl_node))
-    context.report(
-        f"字面量 {_text(value)} 连接参数化宽度端口 '{pn}'"
-        f"（[{width}]）——端口宽度由配置决定，"
-        "配置变更时该字面量可能成为死值",
-        code="WC001",
-        level="warning",
-        node=conn,
-        related=related,
+    report_rule(
+        analyzer, context, "WC001", node=conn, literal=_text(value), port=pn,
+        width=width, related=related,
     )
 
 
 def _check_missing_ports(
-    context, site, info, related_def, conn_by_inst
+    analyzer, context, site, info, related_def, conn_by_inst
 ) -> None:
     """未连接端口检查（对标 Veryl missing_port / Verilator PINMISSING）。
 
@@ -151,13 +143,9 @@ def _check_missing_ports(
             continue
         if pname in connected:
             continue
-        context.report(
-            f"实例化 '{info.name}' 未连接端口 '{pname}'"
-            f"（{direction} 端口悬空）",
-            code="W104",
-            level="warning",
-            node=site,
-            related=related_def,
+        report_rule(
+            analyzer, context, "W104", node=site, module=info.name, port=pname,
+            direction=direction, related=related_def,
         )
 
 
@@ -200,12 +188,9 @@ def _check_multi_driver(analyzer, context, connections) -> None:
         if node is None:
             node = _find_signal_node(connections, sig)
         driver_desc = ", ".join(drivers)
-        context.report(
-            f"信号 '{sig}' 被多个驱动源驱动（{len(drivers)} 个: {driver_desc}）"
-            "——多驱动错误范式",
-            code="W105",
-            level="error",
-            node=node,
+        report_rule(
+            analyzer, context, "W105", node=node, signal=sig,
+            count=len(drivers), drivers=driver_desc,
         )
 
 
@@ -295,12 +280,8 @@ def _check_inout_tri(analyzer, context) -> None:
         elif isinstance(pt, str):
             net_type = pt.split(".")[-1]
         if net_type and net_type != "tri":
-            context.report(
-                f"inout 端口数据类型应为 tri（当前 {net_type}——"
-                "三态总线语义）",
-                code="W106",
-                level="warning",
-                node=node,
+            report_rule(
+                analyzer, context, "W106", node=node, net_type=net_type,
             )
 
 
@@ -310,7 +291,7 @@ def _module_param_names(context, module_name: str) -> set[str]:
     return set((container.get("param_default", {}) or {}).get(module_name, {}) or {})
 
 
-def _check_params(context, site, info, related_def) -> None:
+def _check_params(analyzer, context, site, info, related_def) -> None:
     """命名参数覆盖 × 模块参数表。"""
     po = getattr(site, "params", None)         # ParamOverride
     pl = getattr(po, "params", None) if po else None   # ParamOverrideList
@@ -320,12 +301,9 @@ def _check_params(context, site, info, related_def) -> None:
             continue
         pn = _text(getattr(item, "param_name", None))
         if pn and pn not in _module_param_names(context, info.name):
-            context.report(
-                f"实例化 '{info.name}' 覆盖了不存在的参数 '{pn}'",
-                code="W103",
-                level="error",
-                node=item,
-                related=related_def,
+            report_rule(
+                analyzer, context, "W103", node=item, module=info.name,
+                param=pn, related=related_def,
             )
 
 

@@ -17,9 +17,15 @@ severity）全部来自数据，零语言知识进代码。
                                  #   规则的核心；缺省 = 仅靠 kind 分发，
                                  #   由 handler 脚本做更复杂判定）
     # handler = "_name_check.py:check_module"  # L2 脚本兜底（可选）
+    # messages = { port = "…{port}…" }  # 可选：具名 message 变体（postpass
+                                 #   同一规则多报告点；默认模板仍是 message）
+    #
+    # postpass 规则（判定在 L2 脚本、元数据仍在本表）：kind 用哨兵
+    # "__postpass__"——声明式符号分发永不命中，规则由 postpass 经
+    # analyzer/checks.py::report_rule 触发（激活/severity/message 同源）。
 
 fail-fast（ADR-0003）：id 重复 / severity 非法 / pattern 非法正则 /
-kind 缺失 → 直接报错，不静默降级。
+kind 缺失 / message 缺失 / messages 形态非法 → 直接报错，不静默降级。
 Doc: analyzer/semantic_checks.md（语义检查插槽：L1 声明层）
 """
 
@@ -152,6 +158,24 @@ def _validate_rule(entry: dict, path: str, seen_ids: set[str]) -> None:
 
     if not entry.get("message"):
         raise ConfigError(f"[checks] {path}: 规则 '{rid}' 缺 message（报告模板）")
+
+    messages = entry.get("messages")
+    if messages is not None:
+        if not isinstance(messages, dict) or not messages:
+            raise ConfigError(
+                f"[checks] {path}: 规则 '{rid}' messages 应为非空表"
+                "（变体名 → 模板；postpass 同一规则多报告点用）"
+            )
+        for variant, template in messages.items():
+            if not isinstance(variant, str) or not variant:
+                raise ConfigError(
+                    f"[checks] {path}: 规则 '{rid}' messages 的变体名应为非空字符串"
+                )
+            if not isinstance(template, str) or not template:
+                raise ConfigError(
+                    f"[checks] {path}: 规则 '{rid}' messages[{variant!r}] 模板应为"
+                    "非空字符串"
+                )
 
     default = entry.get("default", True)
     if not isinstance(default, bool):

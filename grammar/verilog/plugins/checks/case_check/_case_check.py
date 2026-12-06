@@ -11,6 +11,7 @@ Verilog-2005 无 unique/priority 限定（SV 才有），不处理 unique 豁免
 """
 
 from core.define import Node, iter_nodes
+from analyzer.checks import active_rule_records, report_rule
 from grammar.verilog.plugins.checks._shared import const_value
 
 _CASE_RULE = "CaseStmt"
@@ -28,16 +29,12 @@ def run_case_check(analyzer, context) -> None:
     root = getattr(analyzer, "_ast", None)
     if root is None:
         return
+    if "CC001" not in active_rule_records(analyzer, context):
+        return  # 规则未激活（"不选即关"）：连整树走查一起省掉
     for node in iter_nodes(root):
         if not _missing_default(node):
             continue
-        context.report(
-            "case 语句无 default 分支（组合逻辑未覆盖全分支，"
-            "有锁存/仿真综合不一致风险）",
-            code="CC001",
-            level="warning",
-            node=node,
-        )
+        report_rule(analyzer, context, "CC001", node=node)
 
 
 def _missing_default(node: Node) -> bool:

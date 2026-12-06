@@ -53,6 +53,11 @@
 | 需跨文件/全工程联动 | **L2 postpass** | module_index/instantiation_sites 只在 postpass 可得 |
 | 多次遍历/复杂分析 | **L2 postpass + 内部函数化** | 参考 width_check 分层 |
 
+> **L2 检查也必须登记规则**：handler / postpass 只是判定实现，id/severity/
+> message/默认开关的唯一来源是 `rules/*.toml`（postpass 用 `kind =
+> "__postpass__"` 哨兵 + `report_rule`）。这样 `enabled`/`overrides`/
+> `per_file` 对三条路径语义一致。
+
 **L1 和 L2 共用同一报告管道**（Diagnostic + related 链 + 统一抑制
 `tpc-disable[CODE]`）——规则来源不影响豁免/输出形态。
 
@@ -66,8 +71,8 @@
 grammar/<lang>/plugins/checks/<name>/
 ├── tpc.toml              # 插件声明（[[analyzer.postpasses]] + run 可选）
 ├── rules/                # 规则表（[[checks]] 数组，规则=数据）
-│   ├── <name>.toml       # L1 声明（或 L2 handler 的 kind 分发）
-│   └── _*.py             # L2 脚本（handler / 内部函数）
+│   ├── <name>.toml       # L1 声明 / L2 handler 的 kind 分发 / postpass 哨兵规则
+│   └── _*.py             # L2 脚本（handler / postpass 内部函数）
 └── cases/*.sv            # 注释驱动测试样例（// ruleid: X / // ok: X）
 ```
 
@@ -123,6 +128,12 @@ def check_module_filename(symbol, rule, context) -> str | None:
 
 ### L2 postpass（插件级整树/跨文件走查）
 
+> **规则化硬要求（0.1.5 块 10 / T4-D1）**：postpass 报的每一条诊断都必须先在
+> `rules/*.toml` 登记 `[[checks]]`（`kind = "__postpass__"` 哨兵），报告走
+> `analyzer/checks.py::report_rule`。插件内**不得**硬编码 code/level/message
+> （`tests/policy/test_check_rule_metadata.py` 机器守）——否则用户配置
+> `enabled` 关不掉、`overrides` 改不了 severity，与声明式规则形成两套语义。
+
 ```toml
 # 插件 tpc.toml
 [[analyzer.postpasses]]              # 表形态；run = "file.py:fn"
@@ -130,19 +141,38 @@ run = "_chain_walk.py:run"
 requires = ["hier_member_table"]      # 可选：链内契约（依赖更早环节的 produces）
 ```
 
+```toml
+# 插件 rules/chain.toml —— 规则元数据唯一来源
+[[checks]]
+id = "W2XX"
+category = "instantiation"
+severity = "warning"
+scope = ["rtl", "tb"]
+kind = "__postpass__"                 # 哨兵：声明式符号分发永不命中
+message = "…（{signal} …）"           # {var} 由报告点传值
+
+[checks.messages]                     # 可选：同一规则多报告点的具名文案
+alt = "…（{other} …）"
+```
+
 ```python
 # grammar/verilog/plugins/checks/inst_check/_inst_check.py
+from analyzer.checks import active_rule_records, report_rule
+
+
 def run(analyzer, context) -> None:
     """签名：fn(analyzer, context) -> None。
     analyzer：遍历后状态（.all_symbols / ._ast）
     context：.report + .extra（module_index / instantiation_sites / connections /
              signal_graph / output_dirs / input_dirs / inout_dirs）
     """
+    if "W2XX" not in active_rule_records(analyzer, context):
+        return  # 未激活（"不选即关"）：连走查一起省掉
     root = getattr(analyzer, "_ast", None)
     for node in _iter_nodes(root):     # DFS 整棵 AST
         ...
-        context.report(msg, code="W2XX", level="warning",
-                       node=node, related=[("定义处", other_node)])
+        report_rule(analyzer, context, "W2XX", node=node, signal=name,
+                    related=[("定义处", other_node)])
 ```
 
 ### context.extra 键（ProjectChecker 注入，跨文件联动）
@@ -162,6 +192,8 @@ def run(analyzer, context) -> None:
 
 ```bash
 python -m pytest tests/engine/analyzer/test_checker.py -q   # L2 断言式
+python -m pytest tests/engine/analyzer/test_check_rule_activation.py -q  # 激活/元数据契约
+python -m pytest tests/policy/test_check_rule_metadata.py -q             # 元数据单一来源门禁
 python -m pytest tests/e2e/test_check_accuracy.py -q        # L1 注释驱动门禁
 python -m pytest tests/ -q -n auto                          # 全量
 python tests/e2e/eval_benchmark.py --oracle=verilator       # 对拍（新规则必跑）

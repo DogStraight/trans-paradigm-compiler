@@ -11,6 +11,14 @@
 执行时机：AnalysisTraversal._run_postpasses 之后由框架调用
 （check_rules_pass）；也可被插件 postpass 显式调用（fn(analyzer, ctx)）。
 
+postpass 规则共用同一激活/元数据面（0.1.5 块 10 / T4-D1）：
+    `active_rule_records(analyzer, context)` = 当前文件生效的规则记录
+    （激活集 + per_file 豁免 + severity 覆盖后的 id→记录）；postpass 用
+    `report_rule(analyzer, context, "CODE", ...)` 报告——code/level/message
+    全来自记录，用户配置的 enabled/overrides/per_file 对 postpass 规则
+    与声明式规则语义一致。规则表以哨兵 `kind = "__postpass__"` 登记
+    （声明式符号分发永不命中，判定由 postpass 做）。
+
 规则形态（两种，可并存）：
     1. 纯声明式：kind + pattern（正则匹配符号名）——引擎直接判定
     2. handler 兜底：规则带 handler 字段（"file.py:fn"，L2 脚本），
@@ -32,6 +40,8 @@ from core.check_registry import (
     get_rules_for_kind,
     load_user_check_config,
 )
+from core._protocol import CTX_ANALYZED_FILE
+from core.errors import ConfigError
 
 # handler 缓存：{插件目录: {规则 id: (module, fn)}}——handler 是插件
 # 目录内脚本（_name_check.py:check_module），跨 analyze 复用模块对象
@@ -84,7 +94,87 @@ class _RuleScope:
     active: set                   # 启用规则 id 集
     overrides: dict               # 用户 severity 覆盖 {rid: {severity: ...}}
     per_file: dict                # 文件 glob 豁免 {rid: [glob, ...]}
-    file_ctx: str | None          # 符号文件代表路径（per_file 匹配用）
+    file_ctx: str | None          # 符号/分析文件代表路径（per_file 匹配用）
+
+
+def active_rule_records(analyzer, context=None) -> dict[str, dict]:
+    """当前生效规则的完整记录（id → 记录；postpass 与声明式共用）。
+
+    激活语义与 `active_rule_ids` 相同（注入 > 用户 enabled > default），
+    并在此之上应用 P4 的两层：
+      - `overrides`：severity 覆盖写进返回记录（副本，不改全局表）；
+      - `per_file`：context 对应分析文件被 glob 豁免的规则整体剔除。
+
+    Args:
+        analyzer: 分析器（`_rules_dir` / `_checks_enabled`）。
+        context: 可选 `AnalysisContext`（给出当前分析文件路径；缺省 = 无文件
+            上下文，per_file 不生效）。
+
+    Returns:
+        dict: 规则 id → 生效记录。结果按 analyzer 缓存（一次分析内多次取用
+        零成本；file_ctx 变化时重算）。
+    """
+    file_ctx = _context_file(context) if context is not None else None
+    cached = getattr(analyzer, "_rule_records_cache", None)
+    if cached is not None and cached[0] == file_ctx:
+        return cached[1]
+    scope = _rule_scope(analyzer, file_ctx)
+    records: dict[str, dict] = {}
+    for rule in get_check_rules(plugins_dir=scope.plugins_dir):
+        rid = rule.get("id", "")
+        if not rid or rid not in scope.active:
+            continue
+        if _disabled_for_file(rid, scope.file_ctx, scope.per_file):
+            continue
+        records[rid] = _with_override(rule, scope.overrides.get(rid))
+    analyzer._rule_records_cache = (file_ctx, records)
+    return records
+
+
+def report_rule(
+    analyzer,
+    context,
+    rid: str,
+    *,
+    node=None,
+    related=None,
+    variant: str | None = None,
+    **values,
+) -> None:
+    """按规则记录报告一条 postpass 诊断（code/level/message 全来自记录）。
+
+    规则未激活 → 静默返回（"不选即关"）；规则 id 未在规则表声明 → ConfigError
+    （拼写错误静默不报比报错更危险，ADR-0003）。message 支持 `{name}` 插值；
+    `variant` 取 `[checks.messages]` 里的具名模板（同一规则多报告点，如
+    W201 的赋值/端口连接两种文案），缺变体 fail-fast。
+    """
+    records = active_rule_records(analyzer, context)
+    rule = records.get(rid)
+    if rule is None:
+        _ensure_declared(analyzer, rid)
+        return
+    context.report(
+        rule_message(rule, variant, values),
+        code=rid,
+        level=str(rule.get("severity", "warning")),
+        node=node,
+        related=related,
+    )
+
+
+def rule_message(rule: dict, variant: str | None = None, values: dict | None = None) -> str:
+    """规则 message 模板 → 诊断文本（`{var}` 插值；未知占位符原样保留）。"""
+    if variant is None:
+        template = rule.get("message", "")
+    else:
+        variants = rule.get("messages") or {}
+        template = variants.get(variant)
+        if not isinstance(template, str) or not template:
+            raise ConfigError(
+                f"[checks] 规则 '{rule.get('id', '')}' 缺 message 变体 "
+                f"'{variant}'（已声明: {sorted(variants)}）"
+            )
+    return _fill_template(template, values or {})
 
 
 def check_rules_pass(analyzer, context) -> None:
@@ -98,14 +188,14 @@ def check_rules_pass(analyzer, context) -> None:
     symbols = getattr(analyzer, "all_symbols", None) or []
     if not symbols:
         return
-    scope = _rule_scope(analyzer, symbols)
+    scope = _rule_scope(analyzer, _file_context(symbols))
 
     # 规则表按插件目录加载（语言包 rules/）；缓存由 check_registry 管理
     for sym in symbols:
         _check_symbol(sym, scope, context)
 
 
-def _rule_scope(analyzer, symbols) -> _RuleScope:
+def _rule_scope(analyzer, file_ctx: str | None) -> _RuleScope:
     """装配本次 postpass 的规则生效范围。
 
     规则表定位：analyzer._rules_dir（grammar/<lang>/）下的 plugins/；
@@ -121,8 +211,27 @@ def _rule_scope(analyzer, symbols) -> _RuleScope:
         active=active_rule_ids(analyzer),
         overrides=user_cfg.get("overrides", {}),
         per_file=user_cfg.get("per_file", {}),
-        file_ctx=_file_context(symbols),
+        file_ctx=file_ctx,
     )
+
+
+def _context_file(context) -> str | None:
+    """context.extra 里的当前分析文件（无则 None——per_file 不参与）。"""
+    extra = getattr(context, "extra", None)
+    if not isinstance(extra, dict):
+        return None
+    return extra.get(CTX_ANALYZED_FILE) or None
+
+
+def _ensure_declared(analyzer, rid: str) -> None:
+    """规则 id 未激活时区分"未声明"（配置错误）与"已声明但关着"（正常）。"""
+    plugins_dir = _plugins_dir_of(analyzer)
+    declared = {r.get("id", "") for r in get_check_rules(plugins_dir=plugins_dir)}
+    if rid not in declared:
+        raise ConfigError(
+            f"[checks] 规则 id '{rid}' 未在规则表声明"
+            "（postpass 报告的码须先在 rules/*.toml 登记）"
+        )
 
 
 def _check_symbol(sym, scope: _RuleScope, context) -> None:
@@ -261,10 +370,22 @@ def _interpolate(tpl: str, sym, name: str, rule: dict) -> str:
         "id": rule.get("id", ""),
         "severity": rule.get("severity", ""),
     }
+    return _fill_template(tpl, mapping)
+
+
+class _KeepMissing(dict):
+    """缺键的插值映射：未知占位符保留 `{key}`（不抛 KeyError）。"""
+
+    def __missing__(self, key):
+        return "{" + key + "}"
+
+
+def _fill_template(template: str, values: dict) -> str:
+    """`{var}` 模板填充（未知占位符原样保留；畸形模板原样返回）。"""
     try:
-        return tpl.format(**mapping)
-    except (KeyError, IndexError, ValueError):
-        return tpl
+        return str(template).format_map(_KeepMissing(values))
+    except (IndexError, ValueError):
+        return str(template)
 
 
 def _call_handler(handler_spec: str, rule: dict, sym, context) -> str | None:

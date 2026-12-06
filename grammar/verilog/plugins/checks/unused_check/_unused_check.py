@@ -14,6 +14,7 @@ _symbol_ref），避免 HDL Checker 词频式判定的误报。
 """
 
 from core.define import Node
+from analyzer.checks import active_rule_records, report_rule
 
 # 插件层语言知识：内部信号 kind（声明后应被引用）；其余 kind（port/
 # module/function/task/...）不参与未使用判定。
@@ -28,6 +29,8 @@ def run_unused_check(analyzer, context) -> None:
     if not symbols:
         return
     root = getattr(analyzer, "_ast", None)
+    if "UN001" not in active_rule_records(analyzer, context):
+        return  # 规则未激活（"不选即关"）：连引用收集一起省掉
     # 声明节点自身的 Identifier 不视为"使用"（symbol_declare 与
     # identifier_resolve 都跑在声明节点上）。注意共享声明节点：
     # `wire a, b;` 的 a/b decl_node 是同一个 WireDecl，子树含所有声明符
@@ -45,12 +48,7 @@ def run_unused_check(analyzer, context) -> None:
             continue
         if id(sym) in used:
             continue
-        context.report(
-            f"信号 '{sym.name}' 声明后从未被引用（未使用声明）",
-            code="UN001",
-            level="warning",
-            node=sym.decl_node,
-        )
+        report_rule(analyzer, context, "UN001", node=sym.decl_node, name=sym.name)
 
 
 def _collect_self_decl_ids(symbols: list) -> set[int]:

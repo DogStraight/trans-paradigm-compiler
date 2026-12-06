@@ -1,0 +1,74 @@
+# ============================================================================
+# inst_check 插件 — 模块实例化联动检查（L2 结构规则，postpass 实现）
+# ============================================================================
+# 规则=数据：W101-W106 / WC001 的元数据（id/category/severity/default/message）
+# 声明在此 [[checks]] 表；判定由 `_inst_check.py` postpass 执行（实例化点 ×
+# 全工程 module_index / 端口表 / 参数表 / 信号图联动，非符号级 kind 分发）。
+#
+# kind = "__postpass__"：哨兵值——声明式符号分发永不命中，规则只由 postpass
+# 经 `analyzer/checks.py::report_rule` 触发。
+#
+# 严重度按"是否硬错误"分档（沿用既有实现）：
+#   error   W102 端口不存在 / W103 参数不存在 / W105 多驱动 —— 设计必错；
+#   warning  W101 定义缺失 / W104 端口悬空 / W106 inout 非 tri / WC001 死值
+#           —— 可能是接口约定/未完成，需人工判断。
+#
+# 默认开（default = true）：全部为既有关闭不掉的语义检查；真实语料误报面
+# 已进基线（tests/e2e/samples/real/diag_baseline.json）。
+# ============================================================================
+
+[[checks]]
+id = "W101"
+category = "instantiation"
+severity = "warning"
+scope = ["rtl", "tb"]
+kind = "__postpass__"
+message = "实例化的模块 '{module}' 未找到定义（同目录/--include 搜索无果，或模块名拼写错误）"
+
+[[checks]]
+id = "W102"
+category = "instantiation"
+severity = "error"
+scope = ["rtl", "tb"]
+kind = "__postpass__"
+message = "实例化 '{module}' 连接了不存在的端口 '{port}'"
+
+[[checks]]
+id = "W103"
+category = "instantiation"
+severity = "error"
+scope = ["rtl", "tb"]
+kind = "__postpass__"
+message = "实例化 '{module}' 覆盖了不存在的参数 '{param}'"
+
+[[checks]]
+id = "W104"
+category = "instantiation"
+severity = "warning"
+scope = ["rtl", "tb"]
+kind = "__postpass__"
+message = "实例化 '{module}' 未连接端口 '{port}'（{direction} 端口悬空）"
+
+[[checks]]
+id = "W105"
+category = "instantiation"
+severity = "error"
+scope = ["rtl", "tb"]
+kind = "__postpass__"
+message = "信号 '{signal}' 被多个驱动源驱动（{count} 个: {drivers}）——多驱动错误范式"
+
+[[checks]]
+id = "W106"
+category = "instantiation"
+severity = "warning"
+scope = ["rtl", "tb"]
+kind = "__postpass__"
+message = "inout 端口数据类型应为 tri（当前 {net_type}——三态总线语义）"
+
+[[checks]]
+id = "WC001"
+category = "instantiation"
+severity = "warning"
+scope = ["rtl", "tb"]
+kind = "__postpass__"
+message = "字面量 {literal} 连接参数化宽度端口 '{port}'（[{width}]）——端口宽度由配置决定，配置变更时该字面量可能成为死值"

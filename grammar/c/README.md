@@ -388,7 +388,9 @@ c11 `_Thread_local` + c23 `thread_local`/`constexpr`，各注入一支；函数�
 （先例：verilog `checks/unused_check`）。**AST 入口 = `analyzer._ast`**
 （⚠ `AnalysisContext` **没有** `ast` 字段，实测 `vars(context)` 无 `ast`）；规则仍为数据
 （`rules/labels.toml`，其 `kind` 永不被符号命中 ⇒ 引擎按 kind 分发天然 no-op），postpass 用
-`analyzer.checks.active_rule_ids(analyzer)`（引擎为该类插件预留的同一激活逻辑）只跑激活规则，
+`analyzer.checks.active_rule_records(analyzer, context)`（引擎统一的 postpass 激活/元数据面：
+enabled/overrides/per_file 与声明式规则同语义；0.1.5 块 10）只跑激活规则，报告走
+`analyzer.checks.report_rule`（message/severity 从记录取），
 并把函数内标签/跳转摘要 + 违规清单写 `context.extra["c_labels"]`（观测产物）。
 
 | 落点 | 作用 |

@@ -1,0 +1,23 @@
+# ============================================================================
+# custom_rules_example 插件 — EX001 非 ANSI 端口声明（L2 postpass 路径范例）
+# ============================================================================
+# 规则=数据：EX001 的元数据（id/category/severity/default/message）声明在
+# 此 [[checks]] 表；判定由 `_ansi_header.py` postpass 执行（整树走查
+# Body*Decl，非符号级 kind 分发）。
+#
+# kind = "__postpass__"：哨兵值——声明式符号分发永不命中，规则只由 postpass
+# 经 `analyzer/checks.py::report_rule` 触发。
+#
+# **默认关**（default = false）：这是"照抄模板"的示范规则，不是产品规则；
+# 只在显式启用（用户配置 enabled / 评测 focus）时生效，默认诊断面零影响。
+# 启用方式见本目录 README.md「启用方式」。
+# ============================================================================
+
+[[checks]]
+id = "EX001"
+default = false
+category = "style"
+severity = "warning"
+scope = ["rtl", "tb"]
+kind = "__postpass__"
+message = "模块使用非 ANSI 端口声明（旧式 body 端口）——端口声明建议统一放模块头括号内（ANSI 风格）"

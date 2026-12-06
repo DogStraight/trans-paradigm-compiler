@@ -27,6 +27,7 @@ from typing import Callable
 
 from core._protocol import CTX_ELABORATION
 from core.define import Node, iter_nodes
+from analyzer.checks import active_rule_records, report_rule
 from grammar.verilog.plugins.checks._shared import const_eval, const_value, is_timing_always, target_sig
 
 _ALWAYS_RULE = "AlwaysStmt"
@@ -47,6 +48,8 @@ def run_latch_check(analyzer, context) -> None:
     root = getattr(analyzer, "_ast", None)
     if root is None:
         return
+    if "LC001" not in active_rule_records(analyzer, context):
+        return  # 规则未激活（"不选即关"）：连全路径判定一起省掉
     # 按模块分组：循环边界参数求值需要当前模块参数表
     for module in iter_nodes(root):
         if module.node_name not in ("ModuleDecl", "MacroModuleDecl"):
@@ -57,7 +60,7 @@ def run_latch_check(analyzer, context) -> None:
                 continue
             if is_timing_always(node):
                 continue  # 时序 always：if 无 else 是合法复位写法
-            _check_combinational(node, context, params)
+            _check_combinational(analyzer, node, context, params)
 
 
 def _module_params(context, module: Node) -> dict:
@@ -88,7 +91,7 @@ def _declarators(stmt: Node) -> list:
     return [items] if isinstance(items, Node) else []
 
 
-def _check_combinational(always_node: Node, context, params: dict) -> None:
+def _check_combinational(analyzer, always_node: Node, context, params: dict) -> None:
     """组合 always 体内：未全路径赋值的信号 → LC001（每信号一条）。"""
     body = getattr(always_node, "body", None)
     if body is None:
@@ -100,13 +103,7 @@ def _check_combinational(always_node: Node, context, params: dict) -> None:
     for sig, first_node in assigned.items():
         if sig in must:
             continue
-        context.report(
-            f"组合逻辑信号 {sig} 未在所有控制路径上赋值"
-            "（存在保持路径 → 推断锁存/仿真综合不一致风险）",
-            code="LC001",
-            level="warning",
-            node=first_node,
-        )
+        report_rule(analyzer, context, "LC001", node=first_node, signal=sig)
 
 
 def _collect_assigned(body: Node) -> dict:

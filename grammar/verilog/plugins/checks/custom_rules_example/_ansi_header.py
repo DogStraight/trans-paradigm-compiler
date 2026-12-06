@@ -8,7 +8,8 @@
 - 入口签名 `run_ansi_header_check(analyzer, context)`——在插件 tpc.toml
   的 `[analyzer] postpasses` 注册，遍历结束后由框架调用；
 - AST 从 `analyzer._ast` 取，DFS 用 `iter_children()`；报告走
-  `context.report(msg, code=, level=, node=)`；
+  `analyzer.checks.report_rule`（规则元数据在 `rules/ansi_header.toml`，
+  `kind = "__postpass__"`；激活/severity/message 同源于规则表）；
 - 语言知识（Body*Decl 节点名）集中在插件层——与 inst_check
   `_check_inout_tri` 同姿态（[structure] `body_port_rules` 协议是同一
   事实的另一处声明，本范例为可读性直接列出；照抄时可改读协议）。
@@ -29,13 +30,13 @@ _FUNC_OR_TASK = ("FuncDecl", "FuncDeclOld", "TaskDecl", "FunctionDecl",
 def run_ansi_header_check(analyzer, context) -> None:
     """postpass 入口：遍历本文件 AST，报旧式（非 ANSI）端口声明。
 
-    默认关（规则 default=false）：未进激活集即零开销返回——postpass
-    直发诊断不经规则表分发，激活判定须自行查（AW 族同款先例，见
-    always_check/_always_check.py）。
+    默认关（规则 default=false）：未进激活集即零开销返回——判定由 postpass
+    做，但激活/severity/message 全走规则记录（`analyzer/checks.py`，
+    AW 族同款先例，见 always_check/_always_check.py）。
     """
-    from analyzer.checks import active_rule_ids
+    from analyzer.checks import active_rule_records, report_rule
 
-    if "EX001" not in active_rule_ids(analyzer):
+    if "EX001" not in active_rule_records(analyzer, context):
         return
     root = getattr(analyzer, "_ast", None)
     if root is None:
@@ -48,12 +49,6 @@ def run_ansi_header_check(analyzer, context) -> None:
                 continue  # 函数/任务子树（参数非模块端口）
             if node.node_name in _BODY_PORT_RULES:
                 # 一处旧式声明一条——编辑器可逐处跳转/修复
-                context.report(
-                    "模块使用非 ANSI 端口声明（旧式 body 端口）"
-                    "——端口声明建议统一放模块头括号内（ANSI 风格）",
-                    code="EX001",
-                    level="warning",
-                    node=node,
-                )
+                report_rule(analyzer, context, "EX001", node=node)
             for child in node.iter_children():
                 stack.append(child)

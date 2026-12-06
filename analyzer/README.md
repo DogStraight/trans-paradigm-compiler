@@ -16,7 +16,7 @@
 | `unit_graph.py` | **单元图**（ADR-0027）：多入口 ⇒ 多根森林；边 = `(kind, source, target)`，`kind` 是**语言包词汇**（`[[unit_graph.edges]] kind + from`；能力 `unit_graph.edges.v2`；引擎只留通道表 `EDGE_CHANNELS`）；API `roots` / `dependencies` / `reachable` / `inverse` / `render_tree`（`tpc check --tree` 的文本树）+ `to_dict` 出口（`tpc check --json` 的 `graph`） |
 | `elaboration/` | **精化协议**（ADR-0019）：契约与声明校验（`contract.py`）/ 驱动器（`driver.py`）/ 原子供源（`atoms.py`）/ 语言无关服务句柄（`service.py`）/ 能力读取点（`loader.py`）。**只提供机制**——项列表与全部语义求解在语言包插件（`grammar/<lang>/plugins/elaboration/`） |
 | `report_html.py` | check 报告 → HTML（诊断的呈现视图，CLI `--html`） |
-| `checks.py` | L1 声明式检查规则执行器（规则 = 数据） |
+| `checks.py` | L1 声明式检查规则执行器（规则 = 数据）+ postpass 规则共用的激活/元数据面（`active_rule_records` / `report_rule`） |
 | `suppress.py` | 诊断豁免注释（Verilator lint_off 借鉴） |
 | `primitives/` | 语义检查原语（symbol 声明/引用核对等） |
 

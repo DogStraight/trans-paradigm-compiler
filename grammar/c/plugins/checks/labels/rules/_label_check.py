@@ -7,8 +7,10 @@ label/goto 不进符号表（`analyzer.all_symbols` 只有函数），没有 `sy
   · AST 入口 = `analyzer._ast`（⚠ `AnalysisContext` **没有** `ast` 字段，`vars(context)` 实测
     只有 config/diagnostics/extra/node/root_scope/scope）；
   · `context.report(msg, code=..., level=..., node=...)` 生效，并按 postpass 计入 `postpass_trace`；
-  · 规则数据 = `core.check_registry.get_check_rules()`；激活集 = `analyzer.checks.active_rule_ids(analyzer)`
-    （引擎注释即写明"postpass 插件复用同一激活逻辑"）。
+  · 规则数据 = `core.check_registry.get_check_rules()`；激活记录 =
+    `analyzer.checks.active_rule_records(analyzer, context)`（引擎统一的 postpass
+    激活/元数据面：enabled/overrides/per_file 与声明式规则同语义），报告走
+    `analyzer.checks.report_rule`（message/severity 从记录取，0.1.5 块 10 收口）。
 
 **语言知识（节点名/字段名）集中在下列包侧常量**（先例 `_api.SC_NODE_NAMES`；
 组件 `tpc.toml` 的自定义段不会被引擎读取，故不写自定义段）。**实测形状**：
@@ -56,31 +58,6 @@ def _text(node: Any) -> str | None:
         return None
     val = getattr(node, CONTENT_FIELD, None)
     return val if isinstance(val, str) and val else None
-
-
-def _fill(template: Any, name: str) -> str:
-    """规则 message 模板的 `{name}` 填充（规则=数据；未知占位符原样保留）。"""
-    tpl = template if isinstance(template, str) and template else name
-    return tpl.replace("{name}", name)
-
-
-def _active_rules(analyzer: Any) -> dict[str, dict]:
-    """读取**已激活**的 LAB 规则（id → 规则表条目）。
-
-    `active_rule_ids` 是引擎为 postpass 插件预留的同一激活逻辑（default + 用户 enabled/overrides）；
-    规则表用引擎自己的插件目录解析入口读（`get_check_rules()` 的**默认**目录不是本包目录，
-    实测返回空表 ⇒ 必须显式传目录）。
-    """
-    from analyzer.checks import _plugins_dir_of, active_rule_ids
-    from core.check_registry import get_check_rules
-
-    active = active_rule_ids(analyzer)
-    out: dict[str, dict] = {}
-    for rule in get_check_rules(_plugins_dir_of(analyzer)):
-        rid = rule.get("id")
-        if rid in LAB_IDS and rid in active:
-            out[rid] = rule
-    return out
 
 
 def _function_names(analyzer: Any) -> dict[int, str]:
@@ -138,8 +115,10 @@ def _collect(
 
 def run_label_checks(analyzer: Any, context: Any) -> None:
     """postpass 入口：按函数判定 label 唯一性 / goto 目标 / case-default 位置。"""
+    from analyzer.checks import active_rule_records, report_rule
+
     root = getattr(analyzer, "_ast", None)
-    rules = _active_rules(analyzer)
+    rules = active_rule_records(analyzer, context)
     product: dict[str, Any] = {"functions": [], "violations": []}
     context.extra[PRODUCT_KEY] = product
     if root is None:
@@ -149,12 +128,7 @@ def run_label_checks(analyzer: Any, context: Any) -> None:
         rule = rules.get(rule_id)
         if not rule:
             return
-        context.report(
-            _fill(rule.get("message"), display),
-            code=rule_id,
-            level=str(rule.get("severity", "warning")),
-            node=node,
-        )
+        report_rule(analyzer, context, rule_id, node=node, name=display)
         product["violations"].append(
             {"code": rule_id, "name": display, "line": getattr(node, "_pos_line", None), "why": why}
         )

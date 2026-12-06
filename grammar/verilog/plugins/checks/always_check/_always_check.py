@@ -18,7 +18,7 @@ always_ff 语义，误报高——调研结论）。语言知识（时序判定 
 
 from core.define import Node, iter_nodes
 
-from analyzer.checks import active_rule_ids
+from analyzer.checks import active_rule_records, report_rule
 from grammar.verilog.plugins.checks._shared import is_timing_always, target_sig
 
 _ALWAYS_RULE = "AlwaysStmt"
@@ -29,9 +29,9 @@ _ASSIGN_RULES = {"BlockingAssign": "=", "NonBlockingAssign": "<="}
 
 def run_always_check(analyzer, context) -> None:
     """postpass 入口：按启用集执行 AW001/AW002（默认关，未启用零开销）。"""
-    active = active_rule_ids(analyzer)
-    need_aw001 = "AW001" in active
-    need_aw002 = "AW002" in active
+    records = active_rule_records(analyzer, context)
+    need_aw001 = "AW001" in records
+    need_aw002 = "AW002" in records
     if not need_aw001 and not need_aw002:
         return
     root = getattr(analyzer, "_ast", None)
@@ -42,12 +42,12 @@ def run_always_check(analyzer, context) -> None:
             continue
         timing = is_timing_always(node)
         if need_aw001 and timing:
-            _check_blocking_in_timing(node, context)
+            _check_blocking_in_timing(analyzer, node, context)
         if need_aw002:
-            _check_mixed_assign(node, context)
+            _check_mixed_assign(analyzer, node, context)
 
 
-def _check_blocking_in_timing(always_node: Node, context) -> None:
+def _check_blocking_in_timing(analyzer, always_node: Node, context) -> None:
     """时序 always 体内阻塞赋值 → AW001（每处一条）。"""
     body = getattr(always_node, "body", None)
     if body is None:
@@ -56,17 +56,13 @@ def _check_blocking_in_timing(always_node: Node, context) -> None:
         if n.node_name != "BlockingAssign":
             continue
         lhs = _target_text(getattr(n, "target", None))
-        context.report(
-            "时序 always 内阻塞赋值"
-            + (f"（{lhs} = …）" if lhs else "")
-            + "：建议用非阻塞 <=（避免仿真竞态；Verilator BLKSEQ 同规则）",
-            code="AW001",
-            level="warning",
-            node=n,
+        report_rule(
+            analyzer, context, "AW001", node=n,
+            variant="with_target" if lhs else None, target=lhs,
         )
 
 
-def _check_mixed_assign(always_node: Node, context) -> None:
+def _check_mixed_assign(analyzer, always_node: Node, context) -> None:
     """同一 always 内同一信号混用 =/<= → AW002（每信号一条）。"""
     body = getattr(always_node, "body", None)
     if body is None:
@@ -83,13 +79,7 @@ def _check_mixed_assign(always_node: Node, context) -> None:
         if op not in ops:
             ops.add(op)
             if len(ops) > 1:
-                context.report(
-                    f"同一 always 内信号 {sig} 混用阻塞（=）与非阻塞（<=）"
-                    "赋值（仿真调度未定义；Verilator BLKANDNBLK 同规则）",
-                    code="AW002",
-                    level="warning",
-                    node=n,
-                )
+                report_rule(analyzer, context, "AW002", node=n, signal=sig)
 
 
 def _target_text(target) -> str:

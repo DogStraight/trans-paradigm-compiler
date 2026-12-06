@@ -63,7 +63,8 @@ pattern = "^[a-z][a-z0-9_]*$"      # 声明式判定：正则匹配符号名
 | `severity` | enum | error / warning / info |
 | `scope` | list | 适用作用域；与用户配置 per_file 叠加（P4） |
 | `kind` | str | **分发键**：符号种类（module/wire/reg/port/parameter/function/task/module_instance/genvar…，对应语法 TOML `[*.analyzer.symbol] kind`） |
-| `message` | str | 模板，`{var}` 插值（name/kind/pattern/id/severity） |
+| `message` | str | 模板，`{var}` 插值（name/kind/pattern/id/severity；postpass 可用任意字段名） |
+| `messages` | table | 可选：具名 message 变体（`变体名 = "模板"`）——postpass 同一规则多报告点用；`message` 仍是默认模板 |
 | `pattern` | str | 声明式判定：正则匹配符号名；缺省 = 仅靠 kind 分发（handler 兜底） |
 | `handler` | str | L2 脚本实现引用 `模块:函数`（`file.py:fn`，fn(symbol, rule, context) -> str\|None）；缺省 = 纯声明式 |
 
@@ -73,8 +74,19 @@ pattern = "^[a-z][a-z0-9_]*$"      # 声明式判定：正则匹配符号名
 插值, code=id, level=severity, node=sym.decl_node)`。handler 兜底：
 pattern 缺省或判定不足时调用脚本（返回 str = 诊断消息，None = 通过）。
 规则表加载（`core/check_registry.py`）fail-fast：id 重复 / severity
-非法 / pattern 非法正则 / kind 缺失 / handler 模块缺失 → 直接报错
-（ADR-0003）。
+非法 / pattern 非法正则 / kind 缺失 / messages 形态非法 / handler 模块
+缺失 → 直接报错（ADR-0003）。
+
+**postpass 规则（判定在 L2、元数据仍在本表）**：需要整树/跨文件的检查由插件
+postpass 实现，但规则元数据仍登记在 `rules/*.toml`——`kind` 取哨兵
+`"__postpass__"`（声明式符号分发永不命中），postpass 用
+`active_rule_records(analyzer, context)` 取当前生效记录、
+`report_rule(analyzer, context, "CODE", ...)` 报告（code/level/message 全
+来自记录，`variant` 选 `messages` 具名模板）。这样 **enabled/overrides/
+per_file 对 postpass 与声明式规则同一语义**（0.1.5 块 10 / T4-D1）：
+`enabled=[]` 一起静默、`overrides` 改 severity、`per_file` 按文件豁免；
+检查插件不得再硬编码 code/level/message（`tests/policy/
+test_check_rule_metadata.py` 守，含"report_rule 的 id 必须已声明"）。
 
 ## 4. 用户配置层（`config/tpc_config.json` 的 checks 段）✅ 已实现（P4，2026-08-28）
 
@@ -103,7 +115,8 @@ pattern 缺省或判定不足时调用脚本（返回 str = 诊断消息，None 
   不存在的规则 id、severity 非法 → 直接报错，不静默降级。
 - 实现：`core/check_registry.py::load_user_check_config`（读取 + 校验，
   按配置路径缓存）+ `analyzer/checks.py::check_rules_pass`（执行时应用：
-  enabled 过滤 / severity 覆盖 / per_file 豁免）。
+  enabled 过滤 / severity 覆盖 / per_file 豁免）；postpass 规则走同一面
+  （`active_rule_records` / `report_rule`，见 §3）。
 
 ## 5. post-pass 钩子协议（机制核心）✅ 已实现（P1）
 
@@ -127,6 +140,12 @@ def run(analyzer, context) -> None:
     端口、赋值链；沿链走查，向 context.report 报带 related 的诊断。"""
     ...
 ```
+
+> **检查类 postpass 的规则化**：若该 postpass 只报规则诊断，不要直接
+> `context.report`——按 §3「postpass 规则」在 `rules/*.toml` 登记
+> （`kind = "__postpass__"`），报告走 `report_rule`（激活/severity/message
+> 同源；用户配置可开关/覆盖/按文件豁免）。只有**服务型/数据产出型**
+> postpass（不报规则诊断，如 `hier_check`）才没有规则表条目。
 
 - 实现位置：`analyzer/traversal.py::AnalysisTraversal._run_postpasses`——
   `analyze()` 的 `_walk()` 之后、`_resolve_pending()` 之后执行。

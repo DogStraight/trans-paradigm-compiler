@@ -15,6 +15,7 @@ from typing import Any, Callable
 
 from core._protocol import CTX_ELABORATION, CTX_INSTANTIATION_SITES
 from core.define import Node, iter_nodes, unwrap_optional
+from analyzer.checks import active_rule_records, report_rule
 from grammar.verilog.plugins.checks._shared import (
     _IntExprParser,
     const_eval,
@@ -35,6 +36,11 @@ _DECL_NODE_RULES = {"WireDecl", "RegDecl"}
 
 def run_width_check(analyzer, context) -> None:
     """postpass 入口：A1 宽度表 + B1 参数表 + A4 赋值 + B3 端口连接宽度。"""
+    records = active_rule_records(analyzer, context)
+    check_w201 = "W201" in records
+    check_w202 = "W202" in records
+    if not check_w201 and not check_w202:
+        return  # 两条规则都未激活（"不选即关"）：宽度表/遍历全部省掉
     table = _symbol_width_table(analyzer)
     # B1 模块参数表：全工程两层结构 → 当前文件模块单层（本文件模块的
     # 宽度求值只用自己模块的参数；跨模块传播 B3）。内嵌 "_params" 键
@@ -54,10 +60,12 @@ def run_width_check(analyzer, context) -> None:
         table["_hier"] = lambda n: hier.resolve_member_width(n, analyzer, context)
     except ImportError:
         table["_hier"] = None
-    _check_assignment_widths(analyzer, context, table)
-    _check_port_connections(analyzer, context, table)
-    _check_inst_internal_widths(context, table)
-    _check_select_ranges(analyzer, context, table)
+    if check_w201:
+        _check_assignment_widths(analyzer, context, table)
+        _check_port_connections(analyzer, context, table)
+        _check_inst_internal_widths(analyzer, context, table)
+    if check_w202:
+        _check_select_ranges(analyzer, context, table)
 
 
 # ── C1 SELRANGE：位选/下标越界（W202） ─────────────────────
@@ -84,20 +92,18 @@ def _check_select_ranges(analyzer, context, table: dict) -> None:
         suffixes.extend(getattr(node, "extra_suffixes", None) or [])
         for sf in suffixes:
             if isinstance(sf, Node):
-                _check_suffix_bounds(sf, bw, base_name, context)
+                _check_suffix_bounds(analyzer, sf, bw, base_name, context)
 
 
-def _check_suffix_bounds(sf, bw: int, base_name: str, context) -> None:
+def _check_suffix_bounds(analyzer, sf, bw: int, base_name: str, context) -> None:
     idx = const_eval(node_text(getattr(sf, "index", None)))
     info = _range_info(getattr(sf, "range_suffix", None))
     if info is None:
         # 纯索引 [idx]：idx ∈ [0, bw-1]
         if idx is not None and idx >= bw:
-            context.report(
-                f"位选越界：{base_name}[{idx}] 超出 {bw} 位范围",
-                code="W202",
-                level="error",
-                node=sf,
+            report_rule(
+                analyzer, context, "W202", node=sf, base=base_name,
+                index=idx, width=bw,
             )
         return
     op, val_node = info
@@ -107,19 +113,15 @@ def _check_suffix_bounds(sf, bw: int, base_name: str, context) -> None:
         return  # 变量索引/宽度保守
     if op == ":":
         if max(idx, val) >= bw:
-            context.report(
-                f"位选越界：{base_name}[{idx}:{val}] 超出 {bw} 位范围",
-                code="W202",
-                level="error",
-                node=sf,
+            report_rule(
+                analyzer, context, "W202", node=sf, variant="range",
+                base=base_name, msb=idx, lsb=val, width=bw,
             )
     elif op in (":+", "+:", "-:"):
         if idx >= bw or idx + val > bw:
-            context.report(
-                f"切片越界：{base_name}[{idx}{op}{val}] 超出 {bw} 位范围",
-                code="W202",
-                level="error",
-                node=sf,
+            report_rule(
+                analyzer, context, "W202", node=sf, variant="slice",
+                base=base_name, index=idx, op=op, extent=val, width=bw,
             )
 
 
@@ -287,15 +289,15 @@ def _check_assignment_widths(analyzer, context, table: dict) -> None:
     for node, module in _iter_nodes_with_module(root):
         if node.node_name not in _ASSIGN_RULES:
             continue
-        _check_one(node, context, table, module)
+        _check_one(analyzer, node, context, table, module)
         if node.node_name == "AssignStmt":
             # 多目标连续赋值：assign a = x, b = y;
             for ex in getattr(node, "extras", None) or []:
                 if isinstance(ex, Node):
-                    _check_one(ex, context, table, module)
+                    _check_one(analyzer, ex, context, table, module)
 
 
-def _check_one(node, context, table: dict, module: str = "") -> None:
+def _check_one(analyzer, node, context, table: dict, module: str = "") -> None:
     lw = infer_expr_width(getattr(node, "target", None), table, module)
     rw = infer_expr_width(getattr(node, "value", None), table, module)
     if lw is None or rw is None:
@@ -308,12 +310,9 @@ def _check_one(node, context, table: dict, module: str = "") -> None:
             return
         lhs_t = node_text(getattr(node, "target", None))
         rhs_t = node_text(getattr(node, "value", None))
-        context.report(
-            f"赋值宽度截断：RHS {rw} 位 → LHS {lw} 位"
-            f"（{lhs_t} = {rhs_t}）",
-            code="W201",
-            level="warning",
-            node=node,
+        report_rule(
+            analyzer, context, "W201", node=node,
+            lhs=lw, rhs=rw, target=lhs_t, value=rhs_t,
         )
 
 
@@ -388,10 +387,11 @@ def _check_port_connections(analyzer, context, table: dict) -> None:
     inst_sites = context.extra.get(CTX_INSTANTIATION_SITES, []) or []
     site_module = _site_module_map(analyzer)
     for site in inst_sites:
-        _check_site_connections(context, site, module_index, table, site_module)
+        _check_site_connections(analyzer, context, site, module_index, table, site_module)
 
 
 def _check_site_connections(
+    analyzer,
     context,
     site,
     module_index: dict,
@@ -412,14 +412,15 @@ def _check_site_connections(
     ov_params, _ = override_of(context, site)
     if nl.node_name == "OrderedPortList":
         _check_ordered_conns(
-            context, mod_name, info, nl, table, ov_params, caller_mod
+            analyzer, context, mod_name, info, nl, table, ov_params, caller_mod
         )
         return
-    _check_named_conns(context, mod_name, info, nl, table, ov_params, caller_mod)
+    _check_named_conns(analyzer, context, mod_name, info, nl, table, ov_params, caller_mod)
 
 
 def _check_ordered_conns(
-    context, mod_name: str, info, nl, table: dict, ov_params: dict, caller_mod: str
+    analyzer, context, mod_name: str, info, nl, table: dict, ov_params: dict,
+    caller_mod: str,
 ) -> None:
     """位置连接：第 i 个连接表达式 ↔ 模块第 i 个端口（声明序）。
 
@@ -432,12 +433,14 @@ def _check_ordered_conns(
         if not isinstance(val, Node):
             continue
         _check_conn_width(
-            context, mod_name, ordered_ports[i], val, table, ov_params, caller_mod
+            analyzer, context, mod_name, ordered_ports[i], val, table, ov_params,
+            caller_mod,
         )
 
 
 def _check_named_conns(
-    context, mod_name: str, info, nl, table: dict, ov_params: dict, caller_mod: str
+    analyzer, context, mod_name: str, info, nl, table: dict, ov_params: dict,
+    caller_mod: str,
 ) -> None:
     """具名连接（`.port(expr)`）：按端口名取模块端口后逐条对比。"""
     ports = port_table(context, info.name)  # 端口表读**精化产物**（ADR-0019）
@@ -451,6 +454,7 @@ def _check_named_conns(
         if port is None:
             continue
         _check_conn_width(
+            analyzer,
             context,
             mod_name,
             port,
@@ -461,7 +465,7 @@ def _check_named_conns(
         )
 
 
-def _check_conn_width(context, mod_name: str, port, val, table: dict,
+def _check_conn_width(analyzer, context, mod_name: str, port, val, table: dict,
                       ov_params: dict, caller_mod: str = "") -> None:
     """单条端口连接宽度对比：连接 > 端口 → 截断报 W201。"""
     we = port.get("width_expr") or ""
@@ -470,12 +474,10 @@ def _check_conn_width(context, mod_name: str, port, val, table: dict,
     if pw is None or cw is None:
         return
     if cw > pw:
-        context.report(
-            f"端口连接宽度截断：{mod_name}.{port.get('name')} {pw} 位 ← 连接 {cw} 位"
-            f"（{node_text(val)}）",
-            code="W201",
-            level="warning",
-            node=val,
+        report_rule(
+            analyzer, context, "W201", node=val, variant="port",
+            module=mod_name, port=port.get("name"), port_width=pw,
+            conn_width=cw, value=node_text(val),
         )
 
 
@@ -494,7 +496,7 @@ def _check_conn_width(context, mod_name: str, port, val, table: dict,
 # 固定宽度模块覆盖参数不影响内部赋值，跳过省遍历（单元库空壳模块）。
 
 
-def _check_inst_internal_widths(context, table: dict) -> None:
+def _check_inst_internal_widths(analyzer, context, table: dict) -> None:
     """B4：实例化点覆盖参数 → 目标模块内部赋值截断重算（W201）。"""
     module_index = context.extra.get("module_index", {}) or {}
     inst_sites = context.extra.get(CTX_INSTANTIATION_SITES, []) or []
@@ -508,7 +510,7 @@ def _check_inst_internal_widths(context, table: dict) -> None:
         ov_params, changed = override_of(context, site)
         if not changed:
             continue  # 无覆盖或覆盖值 == 默认 → 模块定义处检查已覆盖，跳过
-        _recheck_module_assigns(info, site, ov_params, context)
+        _recheck_module_assigns(analyzer, info, site, ov_params, context)
 
 
 def _module_width_table(info, context) -> dict:
@@ -576,7 +578,7 @@ def _declarator_is_array(declarator: Node) -> bool:
     return isinstance(getattr(declarator, "array_range", None), Node)
 
 
-def _recheck_module_assigns(info, site, ov_params: dict, context) -> None:
+def _recheck_module_assigns(analyzer, info, site, ov_params: dict, context) -> None:
     """目标模块内部赋值用覆盖参数表重算截断（B4 核心）。"""
     node = getattr(info, "node", None)
     if node is None:
@@ -589,14 +591,14 @@ def _recheck_module_assigns(info, site, ov_params: dict, context) -> None:
     for n in iter_nodes(node):
         if n.node_name not in _ASSIGN_RULES:
             continue
-        _recheck_one(n, info, site, sub_table, context)
+        _recheck_one(analyzer, n, info, site, sub_table, context)
         if n.node_name == "AssignStmt":
             for ex in getattr(n, "extras", None) or []:
                 if isinstance(ex, Node):
-                    _recheck_one(ex, info, site, sub_table, context)
+                    _recheck_one(analyzer, ex, info, site, sub_table, context)
 
 
-def _recheck_one(node, info, site, sub_table: dict, context) -> None:
+def _recheck_one(analyzer, node, info, site, sub_table: dict, context) -> None:
     """单条内部赋值重算：RHS > LHS → 报 W201（主 node = 实例化点）。"""
     lw = infer_expr_width(getattr(node, "target", None), sub_table, info.name)
     rw = infer_expr_width(getattr(node, "value", None), sub_table, info.name)
@@ -609,12 +611,9 @@ def _recheck_one(node, info, site, sub_table: dict, context) -> None:
     lhs_t = node_text(getattr(node, "target", None))
     rhs_t = node_text(getattr(node, "value", None))
     node._file = info.file  # related 跨文件定位（checker 同款）
-    context.report(
-        f"实例化 '{info.name}'（参数覆盖后）模块内赋值宽度截断："
-        f"RHS {rw} 位 → LHS {lw} 位（{lhs_t} = {rhs_t}）",
-        code="W201",
-        level="warning",
-        node=site,
+    report_rule(
+        analyzer, context, "W201", node=site, variant="override",
+        module=info.name, lhs=lw, rhs=rw, target=lhs_t, value=rhs_t,
         related=[("模块内赋值处", node)],
     )
 

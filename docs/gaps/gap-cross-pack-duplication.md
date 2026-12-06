@@ -1,8 +1,7 @@
 # Gap — 跨包重复实现（同一能力两套可执行载体、互不通用）
 
-- 状态：**未闭环**（2026-11-27 审查：6 项真重复 + 4 项半重复）；处置：**D1 → 0.1.5 块 10**
-  （用户可见缺陷，判据见 D1「方向」），**D2–D10 → 0.1.6 架构轴**（排期顺序见
-  `ROADMAP.md`「跨包重复收敛」）
+- 状态：**未闭环**（D2–D10：5 项真重复 + 4 项半重复；**→ 0.1.6 架构轴**，
+  排期顺序见 `ROADMAP.md`「跨包重复收敛」）
 - 关联：`gap-engine-abstraction-audit.md`（T3 台账——本档补「跨包重复实现」轴）；`gap-language-penetration.md`（相邻：引擎持语言语义）；`gap-feature-scatter.md`（P-A 同一事实多处登记）
 - 参照：—
 
@@ -17,14 +16,13 @@
 2. 互不通用：改一门语言不动另一门；第三门语言只能二选一或抄写；
 3. 有可证伪证据（最小复现命令或探针）；只有代码阅读的记「观察，未复现」。
 
-**结论级别 `partial`**：D1/D2/D4/D5b/D6 有自有复现，其余为代码/配置面确证或评审探针（未跑全量）。
+**结论级别 `partial`**：D2/D4/D5b/D6 有自有复现，其余为代码/配置面确证或评审探针（未跑全量）。
 本轮**未**覆盖：c4/yaml 与两主包的重复（仅作参照）、性能面、第三方生态输入。
 
 ## 台账（T4：2026-11-27）
 
 | # | 能力 | C 侧载体 | Verilog 侧载体 | 性质 | 等级 |
 |---|---|---|---|---|---|
-| D1 | 检查规则激活/元数据 | 规则表驱动（`[[checks]]` + active ids） | 一半 postpass 硬编码 code/message/level | 真重复（协议） | 高·复现 |
 | D2 | 语言样式/页宽 | renderer `[style]` 单套 | renderer `[style]` + `[formatter.style]` + linter `[style_check]` | 真重复（声明面） | 高 |
 | D3 | 整型常量表达式求值 | 引擎 `[condition]` + `condition.py` | 包内 3 套 Python 求值器 | 真重复（算法） | 高 |
 | D4 | 数字分隔符 | `[[number.based]].digit_separator` 声明 | 引擎硬编码 `_` 转移 | 真重复 + 语言知识进引擎 | 高 |
@@ -35,17 +33,7 @@
 | D9 | linter 检查挂载 | 顶层 `[macro_syntax]`（无条件调用） | `[linter]` 键（scanner 硬编码注册） | 半重复（两套协议） | 中 |
 | D10 | 跨文件单元/定义索引 | 图只有 include 边、无定义索引 | `module_index` → 图 definitions + 检查直读 | 半重复（一个能力三条消费路径） | 中·探针 |
 
-## 真重复（D1–D6）
-
-### D1. 检查规则激活/元数据面（用户可见）
-- **两套**：C 的 postpass 从规则记录取 message/severity（`grammar/c/plugins/checks/labels/rules/_label_check.py:67`、
-  `.../macro_args/rules/_macro_args_check.py:75`）；Verilog 的 CC001/LC001/UN001/W101–W202 直接硬编码
-  （`.../checks/case_check/_case_check.py:37`、`.../latch_check/_latch_check.py:106`、`.../width_check/_width_check.py:98`），
-  **不在任何 `[[checks]]` 表**；AW001 半规则化但消息已与 `.../always_check/rules/always.toml:17` 漂移。
-- **复现**：`ProjectChecker(rules_dir=…, enabled_rules=[]).check(…)` ⇒ C 的 `LAB001` 消失、V 的 `CC001/LC001` 照报。
-  连带：用户 config `enabled=["CC001"]` 会因规则表无此 id 而 fail-fast（unknown id）。
-- **互不通用**：引擎只导出 `active_rule_ids`（`analyzer/checks.py:50`），无"激活规则记录"面；V 想可配只能逐处重写。
-- **方向**：引擎补 `active_rule_records()`，V postpass 统一从记录取 message/severity；判据 = 上述复现变静默且 diag 基线码集合不变。排期 = 0.1.5 块 10（`PROGRESS.md`）。
+## 真重复（D2–D6）
 
 ### D2. 语言样式/页宽声明
 - Verilog 三处：renderer `indent=4/max_inline=40`（`grammar/verilog/base/_style.toml:5`）→`renderer/loader.py:78`；
@@ -142,7 +130,7 @@
 ## 关联条目
 
 - 审查工具/证据：`tools/lang_penetration.py`、`tools/min_pack_probe.py`、`tools/structural_score.py`、`tools/feature_sites.py`
-- 复现入口：D1/D6 见本文命令；D5b 见 `grammar/verilog/plugins/formatter/passes/ifdef.py` 的 spy 探针（临时脚本，未入库）
+- 复现入口：D6 见本文命令；D5b 见 `grammar/verilog/plugins/formatter/passes/ifdef.py` 的 spy 探针（临时脚本，未入库）
 - 机制文档：`renderer/renderer_architecture.md`（世界 A/B 接受面）、`core/engine_capabilities.py`（能力面）、
   `core/check_registry.py` + `analyzer/checks.py`（检查规则框架）、`core/component_protocol.md`（能力插件契约）
-- 排期：D1 = 0.1.5 块 10（`PROGRESS.md`）；D2–D10 = 0.1.6（`ROADMAP.md`「跨包重复收敛」）。
+- 排期：D2–D10 = 0.1.6（`ROADMAP.md`「跨包重复收敛」）。

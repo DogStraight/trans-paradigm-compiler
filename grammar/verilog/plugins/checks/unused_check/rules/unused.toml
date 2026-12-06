@@ -1,0 +1,22 @@
+# ============================================================================
+# unused_check 插件 — 未使用声明检查（L2 结构规则，postpass 实现）
+# ============================================================================
+# 规则=数据：UN001 的元数据（id/category/severity/default/message）声明在
+# 此 [[checks]] 表；判定由 `_unused_check.py` postpass 执行（符号引用计数，
+# 非符号级 kind 分发——只对内部信号 kind 报，端口豁免）。
+#
+# kind = "__postpass__"：哨兵值——声明式符号分发永不命中，规则只由 postpass
+# 经 `analyzer/checks.py::report_rule` 触发。
+# 报告点：`_unused_check.py::run_unused_check`（每个未引用声明一条）。
+#
+# 默认开（default = true）：未使用声明是真实语料已量化的噪声面（Verilator
+# UNUSEDSIGNAL 同族）。
+# ============================================================================
+
+[[checks]]
+id = "UN001"
+category = "unused"
+severity = "warning"
+scope = ["rtl", "tb"]
+kind = "__postpass__"
+message = "信号 '{name}' 声明后从未被引用（未使用声明）"

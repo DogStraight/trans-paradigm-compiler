@@ -1,0 +1,23 @@
+# ============================================================================
+# case_check 插件 — case 完整性检查（L2 结构规则，postpass 实现）
+# ============================================================================
+# 规则=数据：CC001 的元数据（id/category/severity/default/message）声明在
+# 此 [[checks]] 表（引擎注册表统一管理：default 参与激活逻辑、用户配置
+# enabled/overrides/per_file 引用校验）；判定由 `_case_check.py` postpass
+# 执行（结构规则：整树走查 CaseStmt/DefaultItem，非符号级 kind 分发）。
+#
+# kind = "__postpass__"：哨兵值——声明式符号分发永不命中，规则只由 postpass
+# 经 `analyzer/checks.py::report_rule` 触发（与 always_check 同形态）。
+# 报告点：`_case_check.py::run_case_check`（每个缺 default 的 case 一条）。
+#
+# 默认开（default = true）：组合逻辑 case 无 default 有锁存/仿真综合不一致
+# 风险，真实语料基线已量化（见 tests/e2e/samples/real/diag_baseline.json）。
+# ============================================================================
+
+[[checks]]
+id = "CC001"
+category = "case"
+severity = "warning"
+scope = ["rtl", "tb"]
+kind = "__postpass__"
+message = "case 语句无 default 分支（组合逻辑未覆盖全分支，有锁存/仿真综合不一致风险）"
