@@ -155,8 +155,10 @@ tpc --version                # print version (single source: pyproject.toml + co
 tpc format input.v           # format a Verilog file (stdout)
 tpc format input.v --fidelity keep_blank   # keep source blank lines
 tpc lint input.v             # pre-parse token lint (exit 1 on diagnostics)
+tpc lint src/                # batch: recurse directory (languages table extensions)
 tpc lint input.v --json      # LSP-compatible JSON diagnostics
 tpc check input.v            # cross-file semantic check (syntax then semantic stages)
+tpc check src/               # batch: recurse directory, one shared check run
 tpc check input.v --json     # machine-readable diagnostics (code/severity/range)
 tpc check input.v --html report.html   # human-readable HTML report
 tpc check a.v b.v           # multi-entry check (multi-root dependency forest)
@@ -164,6 +166,7 @@ tpc check input.v --tree    # print the file→file dependency graph as a text t
 tpc check main.c --include . --tree   # 按扩展名选语言包（C 走 grammar/c，出 include 边）
 tpc trace input.v --html trace.html     # pipeline unit trace as HTML
 tpc expand input.v           # expand macros + transform (per [commands].expand)
+tpc expand main.c            # same command, C pack（format/expand/trace 均按扩展名选包）
 tpc config dump              # show every config key's source (file + section)
 ```
 

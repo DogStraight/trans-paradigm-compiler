@@ -100,6 +100,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   验证：`tests/e2e/test_cli_grammar_selection.py`（C 树含 include 边 / 混合入口拒绝）。
 
 ### Added
+- **CLI 入口一致性（2026-12-06）**：① `tpc format`/`expand`/`trace` 此前固定用默认
+  Verilog 包读 `[commands]`，对 C 源会报 `[error] lint failed`（拿 Verilog 语法跑 C）——
+  现与 `check`/`lint` 共用 `_resolve_grammar_dirs`，按扩展名选包并把
+  `rules_dir`/`ext_dirs` 传给管线；② `tpc check`/`tpc lint` 支持目录入口（递归收集
+  `languages` 表映射的扩展名、跳过隐藏目录、按绝对路径去重；混合语言沿用 fail-fast，
+  目录内无可识别文件 fail-fast；`lint` 多文件文本按文件加标题，多文件 `--json`
+  fail-fast——LSP 诊断无文件字段）。判据：`tests/e2e/test_cli_batch_and_routing.py`
+  （改前 **7 failed / 1 passed** → 改后 **8 passed**；`.v` expand 为回归守卫）。
 - **0.1.5 块 10（检查规则激活/元数据面统一，T4-D1，2026-12-06）**：Verilog 的
   postpass 检查（CC001/LC001/UN001/W101–W106/WC001/W201/W202/AW001-002/EX001）原先
   硬编码 code/level/message 且不在 `[[checks]]` 表——`enabled=[]` 关不掉、用户配置

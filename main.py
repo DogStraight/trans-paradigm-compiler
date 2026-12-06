@@ -3,9 +3,9 @@
 main.py — TransParadigm Compiler CLI entry point
 
 Usage (installed as `tpc`):
-    tpc format <file>                  Format a source file
-    tpc lint <file> [--json]           Lint a source file (syntax only)
-    tpc check <file> [<file> ...] [--include DIR]   Cross-file semantic check (syntax then semantic)
+    tpc format <file>                  Format a source file（按扩展名选语言包）
+    tpc lint <file|dir> [--json]       Lint source file(s)（目录 = 批量，syntax only）
+    tpc check <file|dir> [<file> ...]  Cross-file semantic check（目录 = 批量）
     tpc pipeline [test_name]           Run a single test
     tpc config dump                    Show config key sources
     tpc --version                      Show version
@@ -18,6 +18,7 @@ import os
 import argparse
 
 from core import __version__
+from core.define import DEFAULT_RULES_DIR
 from core.console import ensure_utf8_stdio
 from core.utils import safe_relpath
 
@@ -32,20 +33,21 @@ if _project_root not in sys.path:
 ensure_utf8_stdio()
 
 
-def _load_commands() -> dict:
+def _load_commands(rules_dir: str = DEFAULT_RULES_DIR) -> dict:
     """从语言包 tpc.toml 读 [commands] 段（指令 → 管线阶段定义）。
 
     指令在语言包声明（如 format = { stages = [...], expand_macros = ... }），
     main.py 按声明驱动 run_pipeline_on_source（stages 参数跳过未声明阶段）。
 
-    文件缺失 → 容忍（无声明 = 全部走 `_CMD_DEFAULTS`）；TOML 损坏 → fatal
-    （静默退化成"无指令声明"会让指令行为悄悄变样，同 core/config_lifecycle
-    的 fail-fast；fatal 风格与 `_resolve_grammar_dirs` 一致）。
+    `rules_dir` 由调用方按扩展名解析（`_resolve_grammar_dirs`），支持绝对路径；
+    缺省 = 默认包。文件缺失 → 容忍（无声明 = 全部走 `_CMD_DEFAULTS`）；
+    TOML 损坏 → fatal（静默退化成"无指令声明"会让指令行为悄悄变样，同
+    core/config_lifecycle 的 fail-fast；fatal 风格与 `_resolve_grammar_dirs` 一致）。
     """
     import tomllib
-    from core.define import DEFAULT_RULES_DIR
 
-    meta_path = os.path.join(_project_root, DEFAULT_RULES_DIR, "tpc.toml")
+    base = rules_dir if os.path.isabs(rules_dir) else os.path.join(_project_root, rules_dir)
+    meta_path = os.path.join(base, "tpc.toml")
     try:
         with open(meta_path, "rb") as f:
             meta = tomllib.load(f)
@@ -70,11 +72,15 @@ _CMD_DEFAULTS: dict = {
 }
 
 
-def _resolve_command(name: str) -> dict:
-    """指令合并默认值：语言包只声明差异项，未声明项取完整管线默认。"""
+def _resolve_command(name: str, rules_dir: str = DEFAULT_RULES_DIR) -> dict:
+    """指令合并默认值：语言包只声明差异项，未声明项取完整管线默认。
+
+    `rules_dir` 必须是**已按扩展名解析**的语言包目录（CLI 管线指令共用
+    `_resolve_grammar_dirs`，与 check/lint 同一规则）。
+    """
     cmd = {k: v for k, v in _CMD_DEFAULTS.items() if k != "plugins"}
     plugins = dict(_CMD_DEFAULTS["plugins"])
-    raw = _load_commands().get(name, {})
+    raw = _load_commands(rules_dir).get(name, {})
     plugins.update(raw.get("plugins", {}))
     cmd.update({k: v for k, v in raw.items() if k != "plugins"})
     cmd["plugins"] = plugins
@@ -133,6 +139,60 @@ def _require_source_file(path: str) -> None:
         sys.exit(1)
 
 
+# 目录批处理跳过的目录（隐藏目录一并跳过：.git/.venv/__pycache__ 等）
+_SKIP_DIRS = {"__pycache__", "node_modules", "venv"}
+
+
+def _expand_entries(paths: list[str]) -> list[str]:
+    """入口路径 → 源文件列表：目录递归收集**已映射扩展名**的文件，文件原样保留。
+
+    目录模式的扩展名来源 = `config/tpc_config.json` 的 `languages` 表
+    （与 `_resolve_grammar_dirs` 同表）——只收已知扩展名，避免把 README/脚本
+    当源文件；排序稳定、按绝对路径去重（同一文件经目录与显式入口重复给出时
+    只检查一次）。目录内无可识别文件 → fatal（不静默空跑成"通过"）。
+    """
+    from core.define import LANGUAGE_PACKS, grammar_pack_for_path
+
+    out: list[str] = []
+    seen: set[str] = set()
+
+    def _add(path: str) -> None:
+        key = os.path.normcase(os.path.abspath(path))
+        if key not in seen:
+            seen.add(key)
+            out.append(path)
+
+    for path in paths:
+        if not os.path.isdir(path):
+            _add(path)
+            continue
+        if not LANGUAGE_PACKS:
+            print(
+                "[fatal] 目录模式需要 config/tpc_config.json 的 languages 表"
+                "（扩展名 → 语言包）",
+                file=sys.stderr,
+            )
+            sys.exit(1)
+        found: list[str] = []
+        for root, dirs, files in os.walk(path):
+            dirs[:] = sorted(
+                d for d in dirs if d not in _SKIP_DIRS and not d.startswith(".")
+            )
+            for name in sorted(files):
+                full = os.path.join(root, name)
+                if grammar_pack_for_path(full):
+                    found.append(full)
+        if not found:
+            print(
+                f"[fatal] 目录内没有可识别的源文件（按 languages 表扩展名）: {path}",
+                file=sys.stderr,
+            )
+            sys.exit(1)
+        for full in found:
+            _add(full)
+    return out
+
+
 def _exit_on_pipeline_error(result: dict) -> None:
     """管线失败 → 报错退出（成功时不动）。"""
     if not result["success"]:
@@ -146,10 +206,13 @@ def _run_pipeline_for_command(
     """按语言包 [commands] 声明（参数开关）跑完整管线 → result。
 
     语言包只声明差异项，未声明项取 `_CMD_DEFAULTS`（完整管线）。
+    语言包按**输入文件扩展名**选择（与 check/lint 同一 `languages` 表）：
+    管线指令不得固定用默认包（否则 C 源会跑 Verilog 语法）。
     """
     from pipeline import run_pipeline_on_source
 
-    cmd = _resolve_command(name)
+    rules_dir, ext_dirs = _resolve_grammar_dirs([file_path])
+    cmd = _resolve_command(name, rules_dir)
     with open(file_path, "r", encoding="utf-8") as f:
         source = f.read()
 
@@ -166,6 +229,8 @@ def _run_pipeline_for_command(
         parse_enabled=cmd.get("parse", True),
         format_output=cmd.get("plugins", {}).get("formatter", False),
         fidelity=fidelity,
+        rules_dir=rules_dir,
+        ext_dirs=ext_dirs,
     )
 
 
@@ -270,42 +335,65 @@ def _preprocessor_gate(
 
 
 def _cmd_lint(args: argparse.Namespace) -> None:
-    """tpc lint — run syntax checker on a source file."""
+    """tpc lint — run syntax checker on a source file（目录 ⇒ 批量）。
+
+    多文件（目录入口）文本输出按文件加标题；`--json` 多文件 fail-fast
+    （LSP 诊断不含文件字段，平铺列表会歧义）。退出码 = 任一文件存在阻断类诊断。
+    """
     from linter.scanner import LinterScanner
     import json
 
-    rules_dir, ext_dirs = _resolve_grammar_dirs([args.file] if args.file else None)
-
+    paths: list[str] = []
     if args.file:
-        _require_source_file(args.file)
-        with open(args.file, "r", encoding="utf-8") as f:
-            source = f.read()
-    else:
-        source = sys.stdin.read()
-
-    if not source.strip():
-        print("No input", file=sys.stderr)
-        sys.exit(1)
+        paths = _expand_entries([args.file])
+        if args.json and len(paths) > 1:
+            print(
+                "[fatal] 多文件 lint 不支持 --json（LSP 诊断无文件字段；"
+                "请逐文件调用，或用 tpc check --json）",
+                file=sys.stderr,
+            )
+            sys.exit(1)
+        for path in paths:
+            _require_source_file(path)
+    rules_dir, ext_dirs = _resolve_grammar_dirs(paths or None)
 
     scanner = LinterScanner(rules_dir=rules_dir, ext_dirs=ext_dirs)
-    _preprocessor_gate(source, rules_dir, source_path=args.file)
-    diagnostics = scanner.scan(source)
+    multi = len(paths) > 1
+    blocking = False
 
-    if args.json:
-        from linter import lsp_diagnostic
-        data = [lsp_diagnostic(d) for d in diagnostics]
-        print(json.dumps(data, ensure_ascii=False, indent=2 if args.pretty else None))
-    else:
-        for d in diagnostics:
-            start, end = d.range
-            print(
-                f"  Ln {start.line + 1}:{start.character + 1} - "
-                f"Ln {end.line + 1}:{end.character + 1}  {d.message}"
-            )
+    def _inputs():
+        if not args.file:
+            yield "", sys.stdin.read()
+            return
+        for path in paths:
+            with open(path, encoding="utf-8") as f:
+                yield path, f.read()
+
+    for path, source in _inputs():
+        if not source.strip():
+            print(f"No input: {path}" if path else "No input", file=sys.stderr)
+            sys.exit(1)
+        _preprocessor_gate(source, rules_dir, source_path=path or None)
+        diagnostics = scanner.scan(source)
+        if multi:
+            print(f"{path}:")
+        if args.json:
+            from linter import lsp_diagnostic
+
+            data = [lsp_diagnostic(d) for d in diagnostics]
+            print(json.dumps(data, ensure_ascii=False, indent=2 if args.pretty else None))
+        else:
+            for d in diagnostics:
+                start, end = d.range
+                print(
+                    f"  Ln {start.line + 1}:{start.character + 1} - "
+                    f"Ln {end.line + 1}:{end.character + 1}  {d.message}"
+                )
+        blocking = blocking or any(d.blocking for d in diagnostics)
 
     # 退出码只由**阻断类**诊断决定（语法结构错）；卫生/风格提示
     # （blocking=False，如 ST 族）列出但不计失败（与 check 的 exit 语义一致）。
-    sys.exit(1 if any(d.blocking for d in diagnostics) else 0)
+    sys.exit(1 if blocking else 0)
 
 
 def _cmd_check(args: argparse.Namespace) -> None:
@@ -316,6 +404,7 @@ def _cmd_check(args: argparse.Namespace) -> None:
     **多入口**共享同一次运行（模块索引 / 精化容器 / 单元图 ⇒ 多根森林）。
     """
     entries = list(args.file) if isinstance(args.file, (list, tuple)) else [args.file]
+    entries = _expand_entries(entries)  # 目录 → 递归收集已映射扩展名的源文件
     for path in entries:
         _require_source_file(path)
 
