@@ -31,6 +31,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   录制在远程 Arch 节点：vhs 2.0.0 与 tmux 3.8 都是单文件解压到 `~/bin`（无需装包，节点时钟
   慢 33 天导致 TLS 全红，二进制用单文件 + 本机校验和核对）+ ffmpeg `palettegen`/
   `diff_mode=rectangle` 两段式后处理。`.gitattributes` 首次登记二进制（`*.gif binary`）。
+  画面细节（2026-12-09 二改）：右栏文档用 `bat` 上色（Verilog 语法 + 与 vhs 同一的 Catppuccin
+  主题，`--style=plain` 只留颜色）；命令执行的那几秒右栏标题先写 `(running...)`、算完原地改写 ——
+  老机器上 `tpc expand` 要 5–7s，冷等会被误读成卡死（冷启动分解见
+  `docs/gaps/gap-semantic-performance.md`「冷启动分解」）。
 - **README demo 单块 + 生成式门禁（2026-12-09）**：demo 由"两段手抄 before/after + 一句过渡"
   改成一个代码块（输入 → `// ---- tpc expand type_ext.v ----` → 输出），并补三行映射表
   （输入构造 / 输出构造 / 为什么）。新增 `policy/check_readme_demo.py`：解析块内标记命令 →

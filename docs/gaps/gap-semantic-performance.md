@@ -149,6 +149,35 @@ elaborate/analyze 照常），**先烧 CPU 到频率稳态**——本机首跑�
 ② AST 只读契约；③ 编辑路径（POC 是重复读同一文件，不是编辑后增量）。复跑
 `python tools/warm_cache_poc.py --burn 5`。
 
+## 冷启动分解（2026-12-09 实测，单文件 CLI）
+
+起因：README 演示动图里 `tpc expand` 要等 7.5s（录制机 i3-2365M），用户报"有反应延迟"。
+把一次 `expand` 拆开看，**13 行文件的解析+变换+渲染只占 ~67ms（热进程）**，其余全是每次调用重付的装配：
+
+| 步骤 | Windows（SSD，3.13） | 录制机（Arch，3.14，HDD） |
+|---|---|---|
+| `python -c pass` 底噪 | 117ms | 1000ms（`sum(range(1e7))` 基准同样慢 4×） |
+| `ConfigRegistry.load_all`（86 个 TOML） | 87ms | 438ms |
+| `setup_grammar`（265 条产生式 + EXT 注入） | 106ms | 1229ms |
+| `Lexer()` | 92ms | 625ms |
+| `LinterScanner()`（内部再 load_all+setup_grammar+Lexer 各一遍） | 185ms | 1737ms |
+| `Renderer()` | 29ms | 288ms |
+| 合计 CLI 墙钟 `tpc expand` | ~1.05s | ~7.5s |
+
+结论：慢在**装配**不在算法。热进程内跑同一条命令 67ms（Windows），冷启动 1.05s ⇒ 93% 是装配。
+录制机的绝对值另有 9–10× 放大（老 CPU + HDD + 3.14），但比例一致。
+
+### 否掉的尝试（2026-12-09）
+
+**linter 懒构建**（`_PIPELINE_SHARED` 存 factory、`cached_scanner(shared)` 首次调用才建）：
+改完 `expand`/`format`/`lint` 墙钟 1061/1049/545ms vs 改前 1054/1045/561ms —— **无差别**。
+成因：管线的每条命令都过 `_stage_lint`（`no_lint` 只由语言包 `[commands].lint` 决定，
+verilog 全是 true），所以 expand 本来就要建扫描器，"省掉不跑 lint 的命令" 这个假设不成立。
+改动已撤回；若将来某语言包把 `expand` 的 `lint` 关掉，那份收益才兑现（届时重新引入）。
+
+真正的方向（未开工，需单独立项）：① 让 `LinterScanner` 复用管线已建的 `rules`/`lexer`
+（省掉它内部重复的 load_all+setup_grammar+Lexer）；② 把装配结果按配置签名落盘缓存。
+
 ## 不做 / 否掉
 
 - 不做"为 PyO3 而 PyO3"：无实测瓶颈点就重写 = 把风险换成维护成本。

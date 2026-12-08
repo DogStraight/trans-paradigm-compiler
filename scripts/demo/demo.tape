@@ -10,7 +10,7 @@ Set Width 1040
 Set Height 660
 Set Padding 12
 Set Theme "Catppuccin Mocha"
-Set TypingSpeed 30ms
+Set TypingSpeed 22ms
 Set Framerate 20
 Set CursorBlink false
 
@@ -21,8 +21,8 @@ Enter
 Sleep 1500ms
 Show
 
-Sleep 800ms
+Sleep 600ms
 Type "tpc expand type_ext.v > expanded.v"
 Sleep 300ms
 Enter
-Sleep 6000ms
+Sleep 9500ms
