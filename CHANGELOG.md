@@ -22,6 +22,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 > 未发布变更（下一版）。
 
 ### Added
+- **产品级技能 + 一致性门禁（TODO §3.4，2026-12-09）**：新增 `skills/tpc/SKILL.md`（随仓库分发：
+  命令表 + 六条口径——format fail-closed、只有 `fragment --write` 落盘、`check` 多入口一次给齐、
+  `--json` 是 LSP 形状、`fragment` 默认 dry-run、门禁用 pytest 不用 CLI），`.agents/skills/tpc/SKILL.md`
+  只做本机加载器指针（不重复内容）。门禁 `tools/check_skill_help.py` 比对技能里的
+  `tpc <子命令> --开关` 与 `--help`（`tests/policy/test_skill_help.py`，含"伪造未知子命令 /
+  未知开关必红"两条判别用例）。PROGRESS 增「接手顺序」五步；`policy/coding-style.md` 增
+  「写给没经历过这个会话的人」一条（不写 as discussed / 引用理由进 docs）。
 - **验证分层 + 未决降级（TODO §3.3，2026-12-09）**：postpass 新增可选 `layer`
   （`tree`/`cross_file`/`built`，缺省 tree，未知值 fail-fast）；`ProjectChecker._needs_elaboration`
   按**启用集**裁剪——全是 tree 时跳过精化（语言包精化项不再空跑）。inst/hier/width/latch

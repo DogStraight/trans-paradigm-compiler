@@ -29,8 +29,3 @@
 > `ROADMAP.md`；实现后删该 ADR 对应行（表空即删该 ADR）。
 
 
-## 三、2026-12 调研落地（四件，已锁定；不再加项）
-
-### 3.4 模型协作面（同档「工作流面」三处）
-- [ ] 现状：有流程技能、无「tpc 怎么用」技能；PROGRESS 无固定接手顺序；注释纪律缺一句。
-      判据：`skills/tpc/SKILL.md` 与 `--help` 一致（脚本比对）、PROGRESS 顶部 5 行 resume、`policy/coding-style.md` 增一句；门禁 = check_doc_refs + 行数预算。

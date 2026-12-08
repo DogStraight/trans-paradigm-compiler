@@ -110,6 +110,9 @@ jobs:
           python policy/check_invariants.py
           # 异常卫生：宽异常必须写理由、禁裸 except（模型最高频的静默缺陷）
           python policy/check_exception_hygiene.py --strict
+          # 技能一致：skills/tpc/SKILL.md 里的 tpc 子命令/开关必须存在于 --help
+          #   （技能随仓库分发，CLI 改名后技能滞后 = 用户被文档骗）
+          python policy/check_skill_help.py
 
       - name: Structural ratchet (D2; bifrost, Windows-only)
         # 结构欠账分：**新增即回归**（不是"总分下降就算过"）。口径见

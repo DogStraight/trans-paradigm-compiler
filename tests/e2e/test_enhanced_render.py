@@ -50,8 +50,8 @@ def test_expand_path_emits_basic_verilog():
     assert r["success"], r.get("error", "")
     out = r["output"]
     # 展开产物：spi.slave → 具体端口（类型名_端口名）
-    assert "input    spi_io_clk" in out
-    assert "output   spi_io_miso" in out
+    assert "input  spi_io_clk" in out
+    assert "output spi_io_miso" in out
     # type 定义不保留（展开路径消费掉）
     assert "type spi" not in out
 

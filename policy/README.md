@@ -26,6 +26,7 @@
 | `check_hardcode.py` | 硬编码规范（路径/语言知识不进代码） | `python policy/check_hardcode.py` |
 | `check_doc_refs.py` | 文档调用点完整性（D1/D2 gate + D3/D4 info） | `python policy/check_doc_refs.py` |
 | `check_doc_symbols.py` | `MODEL_INDEX` 的 `path::symbol` 锚点（AST，不 import 代码） | `python policy/check_doc_symbols.py` |
+| `check_skill_help.py` | 技能文档 ↔ CLI `--help` 一致（`skills/tpc/SKILL.md` 的子命令/开关必须真实存在） | `python policy/check_skill_help.py` |
 | `doc_sync.py` | rename/delete 文档时引用同步层 | `python policy/doc_sync.py rename/delete ...` |
 
 > 关联：制度机器化不重复写进 `AGENTS.md`（门禁强制的项由工具报，AGENTS 只
