@@ -22,6 +22,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 > 未发布变更（下一版）。
 
 ### Added
+- **README demo 单块 + 生成式门禁（2026-12-09）**：demo 由"两段手抄 before/after + 一句过渡"
+  改成一个代码块（输入 → `// ---- tpc expand type_ext.v ----` → 输出），并补三行映射表
+  （输入构造 / 输出构造 / 为什么）。新增 `policy/check_readme_demo.py`：解析块内标记命令 →
+  跑 `tpc <命令>`（cwd = `docs/demo/`）→ 与块内文本逐字比对；`--write` 是唯一生成路径
+  （幂等）。fixture `docs/demo/type_ext.v`。首跑即暴露该块早已漂移（`module top(` 少空格、
+  `)` 前多 pad——后者正是 §3.2 改掉的形态），门禁改前红 / 改后绿。
+  `tests/policy/test_readme_demo.py` 六例（输出段/输入段漂移、标记缺失、fixture 缺失、
+  `--write` 还原）；`tests/policy` 750 passed；接入 CI 与 `ci_rehearsal`；
+  `policy/README.md` 门禁表增行。
 - **产品级技能 + 一致性门禁（TODO §3.4，2026-12-09）**：新增 `skills/tpc/SKILL.md`（随仓库分发：
   命令表 + 六条口径——format fail-closed、只有 `fragment --write` 落盘、`check` 多入口一次给齐、
   `--json` 是 LSP 形状、`fragment` 默认 dry-run、门禁用 pytest 不用 CLI），`.agents/skills/tpc/SKILL.md`

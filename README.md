@@ -52,42 +52,51 @@ engine changes. And a language can be extended without a second parser: the
 example below adds a `type` system to Verilog.
 
 ```verilog
-// Define a custom type with roles, then use it in a module port
 type spi {
     master : input sclk, input miso, output mosi, output cs;
-    slave  : invert master;   // slave = master with port directions reversed
+    slave  : invert master;
 }
 
 module top(
     input clk,
     spi.master spi_io
 );
-    // impl binds a driver for this type.role; => auto-connects the role's
-    // ports to the interface wires (spi_io_sclk, spi_io_miso, ...)
+    // bind a driver to this type.role; its ports wire up automatically
     impl spi.master => spi_io;
 endmodule
-```
-
-Run the pipeline and `type spi { ... }` expands to standard Verilog:
-
-```verilog
-module top(
-    input    clk,
-    input    spi_io_sclk,
-    input    spi_io_miso,
-    output   spi_io_mosi,
-    output   spi_io_cs
+// ---- tpc expand type_ext.v ----
+module top (
+    input  clk,
+    input  spi_io_sclk,
+    input  spi_io_miso,
+    output spi_io_mosi,
+    output spi_io_cs
 );
 
+    // bind a driver to this type.role; its ports wire up automatically
     spi_master u_spi_master_acb99d (
         .sclk(spi_io_sclk),
         .miso(spi_io_miso),
         .mosi(spi_io_mosi),
-        .cs  (spi_io_cs  )
+        .cs  (spi_io_cs)
     );
 
 endmodule
 ```
+
+`type` is data, not engine knowledge: it expands to plain Verilog before anything
+reaches the renderer. The input file is
+[docs/demo/type_ext.v](./docs/demo/type_ext.v), and this block is regenerated from
+it by `policy/check_readme_demo.py` — so the two halves cannot drift apart.
+
+| Input construct | Output construct | Why |
+| :-- | :-- | :-- |
+| `type spi { master : …; slave : invert master; }` | — | consumed at expansion time; the renderer never sees a `type` |
+| `spi.master spi_io` (module port) | `spi_io_sclk` / `_miso` / `_mosi` / `_cs` | each role port becomes an interface wire, prefixed by the port name |
+| `impl spi.master => spi_io` | `spi_master u_spi_master_acb99d (…)` | binds a driver as an instance; the role's ports wire to those wires by name |
+
+`slave : invert master` needs no output line either — it is resolved during the same
+expansion (`invert` = same ports, directions reversed), so it leaves no trace.
 
 ## Table of contents
 

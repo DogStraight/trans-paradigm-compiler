@@ -28,4 +28,13 @@
 > `docs/decisions/` 的**策略型 ADR**（2026-10-17 定：长期项不列待办）。触发出现时按体量取回本档或
 > `ROADMAP.md`；实现后删该 ADR 对应行（表空即删该 ADR）。
 
+## 三、README demo（对外首屏）
+
+### 3.1 演示动图（`expand` 单命令）
+- [ ] **录一条 ≤15s 的 `tpc expand` gif**：Arch 节点 + vhs，`scripts/demo/{demo.tape,render.sh}`
+  入仓，产物进 `docs/assets/`；fixture 与 README 块同源（`docs/demo/type_ext.v`），画面只留
+  shell、裸 PS1、相对文件名、`ttf-sarasa-gothic`。判据 = gif ≤0.6MB 且 `render.sh` 能重放同一
+  序列；入仓须改 `.gitattributes`「本仓当前无二进制资产」一句。前置 = 作者在节点上
+  `pacman -S vhs tmux ttf-sarasa-gothic`（sudo 要口令）。
+
 
