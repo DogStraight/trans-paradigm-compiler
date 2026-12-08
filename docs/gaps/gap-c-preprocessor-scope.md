@@ -149,7 +149,7 @@ python -c "import subprocess,tempfile,pathlib,sys; d=pathlib.Path(tempfile.mkdte
 
 ⑳ **A2 ④ 形式化宏语法检查落地 linter（2026-10-17；作者对齐：形式化语法走 linter、语义级走 check 插件族）**：新增
 `linter/macro_syntax.py` —— 对**原始源码**检 `#define` 形式约束（宏名/形参表/宏体 `#`·`##`），每类带位置 blocking 诊断；
-**语言包声明 `[macro_syntax]` 段才启用**（C 声明、verilog 未声明 ⇒ 不跑、A/B 0/144；verilog 补齐 = 触发式，ADR-0021）。证据：`test_macro_syntax_checks.py` 21 条、linter 283、精度 33/33·fp 0、A/B 0/144。**剩余**：无（实参个数落 ㉒、check 接语法诊断落 ㉓）。
+**语言包在 `tpc.toml` 的 `[linter]` 段声明 `macro_syntax` 检查族才启用**（C 声明、verilog 未声明 ⇒ 不跑、A/B 0/144；verilog 补齐 = 触发式，ADR-0021；挂载协议 2026-12-08 起与 `macro_hygiene`/`style_check` 统一）。证据：`test_macro_syntax_checks.py` 21 条、linter 283、精度 33/33·fp 0、A/B 0/144。**剩余**：无（实参个数落 ㉒、check 接语法诊断落 ㉓）。
 
 ㉑ **首片 B 交付：`#if`/`#elif` 整型常量表达式（2026-10-17，循环 #20；裁定 ⑥ 的声明键形态在此定）**：`[condition]` 声明面
 （`grammar/c/base/_macro.toml`）= 算子「符号→引擎动作」+优先级/结合性、整型常量形态/后缀、字符常量转义与符号扩展、

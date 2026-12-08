@@ -16,6 +16,9 @@ uses = [
     "analyzer.primitives.v1",
     # 存储类语义约束（`plugins/checks/storage_class/`，循环 #10）：check 规则表 + L2 handler
     "checks.rules.v1",
+    # linter 检查族挂载（`[linter] macro_syntax`：宏定义形式语法，AST 前）；
+    # 挂载协议与 verilog 的 `[linter] macro_hygiene/style_check` 同一套
+    "linter.rules.v1",
     # 预处理器（`base/_macro.toml` + 本文件 `[preprocessor]` 挂载，循环 #14）：宏形态声明 + 指令处理器 + 展开配置
     "preprocessor.pipeline.v1",
     # 语句发现形态声明（`base/_discovery.toml`，ADR-0025）：括号定界语句容器 + 容器延续关键字
@@ -49,6 +52,12 @@ rules = { file = ["0*.toml"], required = true }
 macro_config = { file = "base/_macro.toml", required = false }
 directives = { file = "base/_macro.toml", section = "directive_handlers", required = false }
 expand = { file = "base/_macro.toml", section = "expand", required = false }
+
+# linter 检查族挂载（能力面 `linter.rules`）：键 = 检查名，值 = 参数声明。
+# 与 verilog 的 `[linter] macro_hygiene/style_check` **同一协议**；引擎按
+# `linter.<检查名>` 读参数，段内容在 `base/_macro.toml`（与 `[macro_recognition]` 同文件）。
+[linter]
+macro_syntax = { file = "base/_macro.toml", section = "macro_syntax", required = false }
 
 # 图化边声明（能力面 `unit_graph.edges.v2`）：C 只有包含边（无 `[structure]` ⇒ 无实例化边）
 [[unit_graph.edges]]

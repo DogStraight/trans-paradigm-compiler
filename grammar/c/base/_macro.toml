@@ -35,10 +35,13 @@ stringize_operator = "#"
 paste_operator = "##"
 variadic_name = "__VA_ARGS__"
 
-# ── [macro_syntax] 宏定义的**形式语法**声明（linter 阶段，AST 前）──
+# ── [macro_syntax] 宏定义的**形式语法**声明（linter 检查族，AST 前）──
 #
+# **挂载协议**（与 `[linter] macro_hygiene` / `[linter] style_check` 同一套）：
+#   tpc.toml 的 `[linter] macro_syntax = { file = "base/_macro.toml", section = "macro_syntax" }`
+#   ⇒ 引擎按配置键 `linter.macro_syntax` 读参数，能力面 = `linter.rules`。
 # 消费点：`linter/macro_syntax.py`——宏定义行已被扫指令消费、不进 lint 流，故其语法
-# 约束必须对**原始源码**检查。**语言包声明本段 ⇒ 启用**；未声明 ⇒ 不检查
+# 约束必须对**原始源码**检查。**语言包在 `[linter]` 段声明本检查 ⇒ 启用**；未声明 ⇒ 不检查
 # （引擎不把 C 的定义语法套到别的语言上；verilog 侧补齐是触发式项，见 ADR-0021）。
 #
 # 形参表形态（括号 / 分隔符）与宏体算子（`#` / `##` / 变参名）分别沿用

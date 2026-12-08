@@ -31,7 +31,6 @@
 | 带参宏实参形态（调用括号对 + 实参槽 + 分隔符；定义侧与调用侧同形） | `[macro_recognition]`（`call_args` / `arg_separator`） | `macro_shape.py`（声明解析 + 配平/切分）→ `_expand.py`（调用侧）、`primitives/define.py`（形参表） |
 | 宏调用后随字面量后缀（`` `W'd0 `` 的 `'d0`；比 `[[number.based]]` 宽一档） | `[macro_recognition]`（`suffix_after_call`） | `macro_shape.py::load_macro_call_suffix`（编译形态模式）→ `_expand.py`（区间扩展） |
 | include 路径形态（开 / 闭定界符 + 解析策略：相对优先 or 仅 search_dirs） | `[directive_handlers.include]`（`path_forms`；未声明→引擎默认两形态） | `primitives/include.py`（形态匹配 + 路径解析） |
-| 宏**定义侧**形式语法（变参占位 `...` 等；linter 阶段检查的启用判据与形态） | `[macro_syntax]`（`variadic_marker`；与 `[macro_recognition]` 同文件） | `macro_shape.py::load_macro_syntax`（声明解析；**未声明 ⇒ 不启用**）→ `linter/macro_syntax.py` |
 | 条件指令**求值语义**（`#if`/`#elif`：算子符号→动作+优先级/结合性、整型常量形态/后缀、字符常量转义/符号扩展、`defined` 拼写） | `[condition]`（`grammar/c/base/_macro.toml`；**声明本段 ⇒ 接线**） | `condition.py`（通用求值器：定义/常量/字符/Pratt 求值）→ `primitives/condition.py`（`cond_if`/`cond_elif`，复用 `ifdef` 的条件块机制） |
 | 数字形态（位宽字面量等） | `[[number.based]]` | `lexer/number_gen.py` |
 | 括号对 / 逗号等标点 | `[bracket] pairs` / `[symbol.*]` | lexer / parser / linter |
@@ -189,7 +188,7 @@ token 不区分换行 ⇒ 函数宏的**实参列表**、以及**名字与开括
 | 文件 | 一句话 |
 |------|--------|
 | `_expand.py` | 宏展开（strip 指令 + `` `NAME `` 引用展开）+ 指令扫描的注释跨度 + 函数宏**调用点事实**（`out_invocations`；行/列为 clean 源坐标）+ **接缝重扫**（`_rescan_junction`）+ **跨行调用**（`_collect_call_args`/`_apply_cross_line`） |
-| `macro_shape.py` | 宏形态声明读取（`[macro_recognition]` 生产式解析：前缀 token 文本 + 名字候选 + 实参形态 + `call_shape`/算子；`[macro_syntax]` 定义侧形式语法，未声明 ⇒ 不启用） |
+| `macro_shape.py` | 宏形态声明读取（`[macro_recognition]` 生产式解析：前缀 token 文本 + 名字候选 + 实参形态 + `call_shape`/算子） |
 | `macro_timeline.py` | 宏**定义/取消事件**时间线（调用点时点可见形参表；展开用最终宏表，检查侧顺序语义靠它修正） |
 | `macro_expand.py` | 宏展开核心（hideset 重扫描 + `#`/`##`/变参 + 掩码；token 返回变体供接缝重扫） |
 | `condition.py` | 条件指令（`#if`/`#elif`）**整型常量表达式求值**（`[condition]` 声明驱动：算子/常量/字符/`defined`；未声明 ⇒ 不接线） |

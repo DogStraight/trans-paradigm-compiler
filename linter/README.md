@@ -14,7 +14,7 @@
 | `first_set.py` | FIRST 集**调用口径**（实现在 `core/first_set.py`，本文件 re-export；保守/可空两口径） |
 | `discovery_shape.py` | 语句发现形态声明（语言包 `[discovery]`，ADR-0025） |
 | `diagnose.py` | 条件编译多路径诊断（枚举所有路径逐条 lint 汇总） |
-| `macro_syntax.py` | 宏定义的**形式化语法**检查（AST 前；语言包声明 `[macro_syntax]` 才启用；`tpc lint` 与 `tpc check` 的语法阶段**共用同一实现**——后者按原文补查，见 `analyzer/structure.py::raw_source_macro_diags`） |
+| `macro_syntax.py` | 宏定义的**形式化语法**检查（AST 前；语言包在 `tpc.toml` 的 `[linter]` 段声明 `macro_syntax` 才启用——与 `macro_hygiene`/`style_check` **同一挂载协议**、能力面 `linter.rules`；`tpc lint` 与 `tpc check` 的语法阶段**共用同一实现**——后者按原文补查，见 `analyzer/structure.py::raw_source_macro_diags`） |
 
 > **结构推导是本包内部组件**（切片树 / 前瞻消歧 / 发现树，不设独立顶层包；FIRST/nullable 属引擎通用算法，已下沉 `core/first_set.py`）：
 > 本包负责检查器与诊断；`islands/`（片段模式）直接消费本包的推导 API。

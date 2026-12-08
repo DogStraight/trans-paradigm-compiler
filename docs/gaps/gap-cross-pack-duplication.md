@@ -1,7 +1,8 @@
 # Gap — 跨包重复实现（同一能力两套可执行载体、互不通用）
 
-- 状态：**未闭环**（D2–D3、D5–D10：4 项真重复 + 4 项半重复；**→ 0.1.6 架构轴**，
-  排期顺序见 `ROADMAP.md`「跨包重复收敛」）
+- 状态：**部分收敛**（D9 已收敛：linter 检查族挂载协议统一，2026-12-08；剩余 D2–D3、
+  D5–D8、D10 = 4 项真重复 + 3 项半重复；**→ 0.1.6 架构轴**，排期顺序见 `ROADMAP.md`
+  「跨包重复收敛」）
 - 关联：`gap-engine-abstraction-audit.md`（T3 台账——本档补「跨包重复实现」轴）；`gap-language-penetration.md`（相邻：引擎持语言语义）；`gap-feature-scatter.md`（P-A 同一事实多处登记）
 - 参照：—
 
@@ -29,7 +30,7 @@
 | D6 | 空体宏调用往返 | 无策略（默认 splice） | `macro_policy` Python 策略 | 单套实现·不可复用 | 高·复现 |
 | D7 | 符号声明 | `c_symbol_collect` + parser `register` | 引擎 `symbol_declare`（scope 推断） | 半重复（两套词汇） | 中 |
 | D8 | 解析期作用域声明 | parser `scope` + analyzer `scope` 手抄 | `[X.parser.peek] scope="analyzer"` 单源 | 半重复（两套拼写） | 中 |
-| D9 | linter 检查挂载 | 顶层 `[macro_syntax]`（无条件调用） | `[linter]` 键（scanner 硬编码注册） | 半重复（两套协议） | 中 |
+| D9 | linter 检查挂载 | `[linter] macro_syntax`（2026-12-08 起） | `[linter]` 键（macro_hygiene/style_check） | **已收敛**（挂载协议统一：`[linter]` 检查族 → `linter.<检查名>`，能力面 `linter.rules`） | — |
 | D10 | 跨文件单元/定义索引 | 图只有 include 边、无定义索引 | `module_index` → 图 definitions + 检查直读 | 半重复（一个能力三条消费路径） | 中·探针 |
 
 ## 真重复（D2–D3、D5–D6）
@@ -82,11 +83,20 @@
 - 评审探针：去掉全部 scope 帧后 V 的 AST 逐字节不变（peek 无运行期承重）、C 解析失败 ⇒ `peek` 是否该保留待复核
   （T3 台账 `gap-engine-abstraction-audit.md` #3 行"Verilog 走 peek + typed_ports"表述需修正）。
 
-### D9. linter 检查挂载两套协议
-- Verilog：`[linter].macro_hygiene/style_check`，`linter/scanner.py:54-66` 硬编码 `declare_cfg` + `:380` 注册，对应能力 `linter.rules`；
-- C：顶层 `[macro_syntax]`，`linter/scanner.py:400` 无条件调用，读取点 `preprocessor/macro_shape.py:148`。
-- `core/engine_capabilities.py:64` 只把 `[linter]` 映射成 `linter.rules`；C 的 `[engine].uses` 不含 linter.rules 却实际用了 lint 检查
-  ⇒ 语言包可绕过能力声明启用 lint；`plugin_loader` 不收 linter 段，第二门语言加自有 lint 检查只能改引擎。
+### D9. linter 检查挂载两套协议（**已收敛，2026-12-08**）
+- 原状：Verilog 走 `[linter]` 段（`macro_hygiene/style_check` → `linter.<检查名>`），
+  C 的 `[macro_syntax]` 却经 `[preprocessor] macro_config` 读取 ⇒ 两套挂载协议；
+  `core/engine_capabilities.py` 只把 `[linter]` 映射成 `linter.rules` ⇒ C 实际运行 linter
+  检查却不声明该能力（能力门禁看不见）。
+- 收敛：声明迁到 `[linter] macro_syntax = { file, section }`，`linter/macro_syntax.py` 按
+  `linter.macro_syntax` 读参数（`preprocessor/macro_shape.py` 不再持有该面）；C 补
+  `linter.rules.v1`。能力推导与既有门禁**自动**看见该检查，无需新机制。
+- 判据：同包副本删 `[linter]` 段（宏配置里的 `[macro_syntax]` 仍在）⇒ 不启用
+  （`tests/engine/linter/test_macro_syntax_checks.py::test_check_family_is_mounted_under_linter_section`）；
+  能力门禁改前红（C 缺 `linter.rules`）→ 改后绿。
+- 残余边界（接受，非重复）：**检查实现**仍在引擎侧（`macro_hygiene`/`style_check`/
+  `macro_syntax` 的 checker 是引擎代码）；语言包只能声明参数、不能提供自有 raw-source 检查。
+  触发 = 第二门语言需要自己的 linter 检查族时，把检查实现做成组件能力（与 `[analyzer] handlers` 同级）。
 
 ### D10. 跨文件单元/定义索引（边面已统一，定义面未统一）
 - 图已建但只从报告出口返回（`analyzer/checker.py:144/164`），postpass 仍拿裸 `module_index`（`:254`）；
@@ -106,6 +116,8 @@
 ## 已确认统一（本轮排除项）
 
 - 词法/预处理：hideset 宏展开单算法；`ifdef` 与 `#if` 共用同一条件块机制；注释/数字/字符串/宏形态全声明驱动；include 与行映射单路径。
+- linter 检查挂载：`[linter]` 段单一协议（`linter.<检查名>`；`macro_syntax` 与
+  `macro_hygiene`/`style_check` 同形）——D9 收敛于 2026-12-08。
 - parser/linter：无语言字面量分支；statement discovery 单实现 + `[discovery]` 声明面；lookahead 两门语言都用；
   `macro_syntax`（宏定义形式）与 `macro_hygiene`（指令卫生）是不同检查，非两套同能力。
 - 符号模型：C 直接 import 引擎 `Scope/Symbol`；postpass 契约（run/produces/requires/ast_optional）两包同构、同一 loader 校验。

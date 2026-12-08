@@ -66,9 +66,9 @@ def _variadic_marker(rules_dir: str | None) -> str | None:
     """变参占位写法（语言包 `[macro_syntax].variadic_marker`；未声明 → None）。"""
     if not rules_dir:
         return None
-    from preprocessor.macro_shape import load_macro_syntax
+    from linter.macro_syntax import load_macro_syntax
 
-    decl = load_macro_syntax(rules_dir=rules_dir)
+    decl = load_macro_syntax(rules_dir)
     return decl.variadic_marker if decl is not None else None
 
 

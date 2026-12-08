@@ -7,9 +7,16 @@
 - 指令前缀/关键字：`[macro_recognition]` 形态声明（与 `scan_directives` 同源）
 - 形参表形态：`call_args`（开/闭/分隔符）
 - 宏算子：`#` / `##` / 变参名（`[macro_recognition]` 声明）
-- 定义侧形式语法：`[macro_syntax]` 段（如 `variadic_marker`）——**语言包声明本段才启用**；
-  verilog 未声明 ⇒ 不跑，避免把 C 的定义语法套到别的语言上（Verilog 侧补齐是触发式项，
-  见 `docs/decisions/0021-long-term-deferral-strategy.md`）。
+- 定义侧形式语法：`[linter] macro_syntax` 检查族（段名 `[macro_syntax]`，如
+  `variadic_marker`）——**语言包在 `[linter]` 段声明本检查才启用**；verilog 未声明 ⇒ 不跑，
+  避免把 C 的定义语法套到别的语言上（Verilog 侧补齐是触发式项，见
+  `docs/decisions/0021-long-term-deferral-strategy.md`）。
+
+**挂载协议与其余 linter 检查族相同**（`[linter] macro_hygiene` / `[linter] style_check`）：
+包在 `tpc.toml` 的 `[linter]` 段写 `<检查名> = { file, section }`，引擎按
+`linter.<检查名>` 读参数，能力面 = `linter.rules`。早前本检查的参数挂在
+`[preprocessor] macro_config` 里（只是与 `[macro_recognition]` 同文件），使 C 包
+**运行了 linter 检查却没声明 `linter.rules`**——两套挂载协议已收敛为一套。
 
 只报**形式化**约束（GCC 同样报 error 的形态）：
 ① 宏名缺失/非法；② 形参表：空项、非标识符、变参占位非末位或重复、重名；
@@ -18,23 +25,68 @@
 Doc: linter/linter_architecture.md
 """
 
+import os
+from dataclasses import dataclass
+
+from core.config_registry import ConfigRegistry
+from core.errors import ConfigError
 from core.token_protocol import IDENT_RE
 from lexer.comment_syntax import load_comment_syntax
 from preprocessor._expand import directive_handlers
 from preprocessor.macro_expand import mask_spans, tokenize
-from preprocessor.macro_shape import (
-    MacroSyntax,
-    load_macro_call_args,
-    load_macro_operators,
-    load_macro_syntax,
-)
+from preprocessor.macro_shape import load_macro_call_args, load_macro_operators
 
 from . import LintDiagnostic, Position
 
+# ── 声明面：`[linter] macro_syntax`（检查族挂载协议与其他 linter 检查同形） ──
+MACRO_SYNTAX_KEY = "macro_syntax"
+VARIADIC_MARKER_KEY = "variadic_marker"
+
+
+@dataclass(frozen=True)
+class MacroSyntax:
+    """宏定义侧形式语法声明（`[macro_syntax]` 段解析结果）。
+
+    `variadic_marker`：形参表里的变参占位写法（C99 §6.10.3p4 的 `...`）；
+    **未声明 ⇒ 形参项只能是标识符**（不允许变参项）。
+    """
+
+    variadic_marker: str | None = None
+
+
+def load_macro_syntax(rules_dir: str) -> MacroSyntax | None:
+    """读取 `[linter] macro_syntax` 声明：**未声明 → None**（不启用）；非法 → fail-fast。
+
+    启用判据 = 语言包在 `tpc.toml` 的 `[linter]` 段声明了本检查（不是引擎里的
+    布尔开关）。用 `resolve_with_sources` 的来源表区分两件事：
+      - **未声明**（无该条目 / 声明的文件可选缺失）→ None；
+      - **声明了空段**（`[macro_syntax]` 无键）→ 启用且无额外形态参数。
+    """
+    resolved, sources = ConfigRegistry.resolve_with_sources(
+        rules_dir, plugins_dir=os.path.join(rules_dir, "plugins")
+    )
+    source = sources.get(f"linter.{MACRO_SYNTAX_KEY}")
+    if not source or source.get("missing"):
+        return None
+    raw = resolved.get(f"linter.{MACRO_SYNTAX_KEY}")
+    if raw is None:
+        raw = {}
+    if not isinstance(raw, dict):
+        raise ConfigError(
+            f"[{MACRO_SYNTAX_KEY}] 须是表（得到 {type(raw).__name__}）"
+        )
+    marker = raw.get(VARIADIC_MARKER_KEY)
+    if marker is not None and (not isinstance(marker, str) or not marker):
+        raise ConfigError(
+            f"[{MACRO_SYNTAX_KEY}] {VARIADIC_MARKER_KEY} 须是非空字符串"
+            f"（得到 {marker!r}）"
+        )
+    return MacroSyntax(variadic_marker=marker)
+
 
 def macro_syntax_diagnostics(source: str, rules_dir: str) -> list[LintDiagnostic]:
-    """宏定义的语法约束诊断（linter 阶段；语言包未声明 `[macro_syntax]` ⇒ 空）。"""
-    syntax_decl = load_macro_syntax(rules_dir=rules_dir)
+    """宏定义的语法约束诊断（linter 阶段；语言包未在 `[linter]` 段声明 ⇒ 空）。"""
+    syntax_decl = load_macro_syntax(rules_dir)
     if syntax_decl is None:
         return []
     define_keywords = {

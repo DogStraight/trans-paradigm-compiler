@@ -21,6 +21,20 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 > 未发布变更（下一版）。
 
+### Changed
+- **linter 检查族挂载协议统一（T4-D9，2026-12-08）**：`[macro_syntax]` 原经
+  `[preprocessor] macro_config` 读取——与 `[linter] macro_hygiene`/`style_check` 是**两套挂载协议**，
+  且 C 包实际运行 linter 检查却没声明 `linter.rules`（能力门禁看不见）。修法 = 声明迁到
+  `[linter] macro_syntax = { file, section }`，`linter/macro_syntax.py` 按 `linter.macro_syntax`
+  读参数（`preprocessor/macro_shape.py` 不再持有该面，旧路径删除、不留兼容），C 补
+  `linter.rules.v1`。**零用户可见变化**：C 诊断同码同位置、verilog 仍不启用。判据：同包副本删
+  `[linter]` 段（宏配置里的 `[macro_syntax]` 仍在）⇒ 检查不启用
+  （`test_check_family_is_mounted_under_linter_section`）；能力门禁改前红（`linter.rules.v1`
+  缺声明）→ 改后绿。**验证**：全量 `pytest tests` **4664 passed / 7 skipped**；A/B 对拍
+  verilog CLI 产物 **0/144**、C 进程内 **0/14**；`feature_sites compare` 无散点增长；
+  缺陷态回放（`if False:` 变异）→ 3 failed，还原后文件哈希一致；静态诊断
+  `pyright --project pyrightconfig.strict.json` → 全仓 **0 errors / 0 warnings**（改动文件单独跑同为 0）。
+
 ### Fixed
 - **布局 schema 两个全局表漏登记（2026-12-06，smoke 门禁自查）**：块 6 的
   `renderer/primitives/schema.py` 新增 `_SPECS` / `_VALIDATORS` 两张模块级表，未进
