@@ -2678,7 +2678,7 @@ HN：[C semantics 48 分](https://news.ycombinator.com/item?id=25395934) /
 
 **镜像与规模**：`v0.8.0`（commit 8072a5c，2026-12-06）浅 clone；16 个 crate、约 11 万行 Rust；
 `docs/` 11 篇设计档（plan / grammar-coverage / preprocessor / formatter / sema / packages / lsp /
-build / cli / api / limitations）；测试数据 684 个 `.sv` fixture + 10 个真实设计仓（openTitan /
+build / cli / api / limitations）；测试数据 684 个 `.sv` fixture + 10 个真实设计仓（OpenTitan /
 ibex / cva6 / cheshire / snitch_cluster / axi / FlooNoC / common_cells / iDMA / uvm-verilator，
 全部 pin commit）+ sv-tests 一致性套件 + eda-benchmarks 性能基准。
 
@@ -2785,10 +2785,36 @@ release，去掉 100ms debounce）；walk 13.7k 文件 80ms；check 对 slang 93
 `MIT OR Apache-2.0`：**机制/设计借鉴不需要声明**；**移植代码**需按许可附版权与许可文本
 （我们 `tests/e2e/samples/real/CREDITS.md` 管代码来源，`references.md` 管设计来源——两边都要记）。
 
+#### 实测对比（2026-12-08，真跑）
+
+本机 `cargo build` 缺 MSVC `link.exe`，改用 v0.8.0 官方预编译产物（windows-msvc，9.9MB）实测。
+
+- **同一份 Verilog-2005 杂乱输入**（参数/端口一行多个、`if` 无空格、`case` 未缩进、尾注释）：
+  - `astli fmt`：端口/参数**每行一个**、命名连接按"名字列"补齐（`.clk_i  (clk_i)`）、
+    `[WIDTH-1:0]` 内不加空格、`if (!rst_ni) q <= 0;` 保持单行、缩进 2、尾注释 1 空格。
+  - `tpc format`（同一输入）：缩进 4 正常；但 **`module bus_ctrl(` 丢了名字与 `(` 间的空格**；
+    **命名连接在 `)` 前也补 pad**（`.clk_i  (clk_i  )`）；**`assign` 关键字列被 pad 而 `=` 列没对齐**
+    （`assign   we_w = 1'b0;` 与上面一行错位）；声明/端口/实例三处的对齐组判据不一致；还自插了源码
+    里没有的空行。
+  - 判读：这**不是"谁更强"**，而是我们的 column_align 在"cell 边界、表格行、后置对齐时机"三处缺
+    判据；astli 的 `Doc::Cell`/`Doc::Table` + 后置 pad 正好给出这三条（见亮点 2）。可复现：
+    `.scratch/survey-2026-12/messy2.sv`（原始输入）与 `bus_ctrl.sv`（真实样本）两份对拍。
+- **`astli lint` 同一文件 6 条**（`module-filename` / `explicit-parameter-storage-type` /
+  `forbid-reg`×2 / `always-ff` / `always-comb`），文本带 ariadne 式框线与 `Help:` 行；
+  `--diag json` 每行一条记录（severity/code/message/path/start/end/label/labels/notes/help/
+  spelled/expansion/included_from/**fix[]**），`--fix` 能修 `forbid-reg`；`--list` 按组+级别列 74 条。
+- **三文件设计**（我们 `project_bus_ctrl` 样本）：`astli check` 无 finding、`astli files --top bus_ctrl`
+  给出拓扑序 filelist、`astli elab --top bus_ctrl` 打出实例树（`u_reg: reg_if`/`u_arb: arbiter`）——
+  包发现/图出口/elaboration 三条链路在无 `astli.toml` 的裸文件上也都成立。
+- **边界差异（不构成优劣）**：同一份 `messy.sv` 里的 `logic`、`always_ff`、`#(parameter …)` 被我们
+  parser 拒（verilog 包是 2005 子集 + 增量），astli 是全量 SV 目标；我们 `format` 在 lint 有错时
+  直接拒绝（`[error] lint failed: 5 error(s)`），它照样格式化。
+
 #### 未验证
 
-未构建、未运行其二进制（结论全部来自源码与 docs；Rust 1.98 本机可用，若要实测需先
-`cargo build --release -p astli-cli` 并 `scripts/fetch-corpus.sh` 拉语料）。
+语料级数字（0.17% verbatim、92.0% 覆盖、check 对 slang 93 条 0 误报、LSP 重建耗时）是**读其文档与
+门禁代码**得到的，本机没有拉 `corpus/`（`scripts/fetch-corpus.sh` 需数个真实仓与本机仿真器），
+未复算；fmt/lint/check/elab 的行为已用上述两份小样本实测。
 
 ## 月度盘点（2026-12-08，窗口 2026-10-25 → 2026-12-08）
 
