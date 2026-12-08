@@ -2804,6 +2804,51 @@ VERBATIM 就不报未声明名）；S5 "check 只报子集且不报假错"（替
 astli 多出来的是**elaboration 级**那一段（`multiple-drivers`、`unset-parameter`、端口连接、按实例路径
 重算的位宽），少的是"raw/片段/多语言"这一层——正好互为补集。
 
+#### 工作流面（模型协作）清点（2026-12-08 二探）
+
+他们的做法（全部可指认）：
+
+1. **产品自带 agent 技能**：`plugin/skills/astli/SKILL.md`（300 行，按作业流组织：文件 vs 包、fmt、lint、check、
+   files、build、test），口径写在技能里——先 fmt 再 `--fix`、宁可改代码不要 waive 且加 waiver 前先问、
+   把每个 error 当真的；随 release 与 CLI 同版本（release-plz 在发布 PR 里写 `plugin/.claude-plugin/plugin.json`
+   与 VS Code 扩展版本），`.claude-plugin/marketplace.json` 上架。
+2. **`CLAUDE.md`（159 行）是唯一入口**：前半是指针（plan/api/formatter/sema/packages/lsp/grammar-coverage/
+   limitations/scripts…），后半是硬纪律——注释必须「对没经历过该会话的人说得通」、不写「as discussed」、
+   `reference/` 下内容不得在提交代码里具名（用理由代替引用）、fix 的测试是快照用例而非新 `#[test]`、
+   `!` 标命令级破坏、破坏以「上次发布」为基准而非上次提交。
+3. **docs 与 issues 分工**：docs 写「现在为真」，issues 是工作队列（milestone 主题 + area 标签 + blocked-by），
+   「Progress is never committed」；`limitations.md` 明写规矩：Add to it rather than leaving a `TODO` in the code。
+4. **Resume 协议**（plan §7）：读 plan → 开着的 milestone issues → `git log --oneline docs/`（看哪些设计被重新
+   考虑过）→ grammar-coverage → limitations → `cargo doc`。
+5. **CI 无 agent 评审**（那是 verilator 的做法）；门禁是机械的：nextest 分档、codspeed、oracle 脚本、release-plz。
+
+对照 tpc：我们有 AGENTS.md 目录化、policy/ 制度层、gaps/、TODO/ROADMAP/CHANGELOG、skills 与五级门禁；
+**代码里 0 条 `# TODO`**（与他们的规矩同效，待办全在 TODO.md）。真差的是三处：
+
+- 🔥 **产品级技能缺位**：我们有流程技能（task-cycle/save-state），没有「tpc 怎么用」的技能。→ 建议
+  `skills/tpc/SKILL.md`（format 前是否先 lint、`check --top`、`fragment --dry-run`、JSON 出口），
+  并把「改 CLI → 同步 skill」写进收口清单。
+- 💡 **接手协议**：PROGRESS.md + save-state 已有，但没有固定顺序。→ 在 PROGRESS.md 顶部加 5 行 resume 顺序。
+- 💡 **注释纪律一句**：把「对没经历过本会话的人说得通 / 不写 as discussed」并入 `policy/coding-style.md`。
+- 📌 **不搬「reference/ 具名禁令」**：它服务于该仓 `reference/` 被 gitignore 这一条件；我们的 references.md
+  是设计来源台账，反过来要求可追溯。
+
+#### 三项落点（本轮只落档，不动代码）
+
+1. **fmt：差在模型不在态度**。我们是线级 pass（`boundary.py` 的行上下文 + 正则改写，`passes/column_align.py`、
+   `passes/inst_port.py`），他们是「规则发射 Doc → printer 断行 → 后置 Cell/Table 对齐」。三个可复现 artifact
+   （`module bus_ctrl(` 丢空格、`.clk_i  (clk_i  )` 在 `)` 前 pad、`assign   wds =` 只对齐关键字列）加一个 header
+   bug（`#( parameter …, parameter …` 后 `)` 与 `(` 粘连成 `)(`）都源于「没有 cell/表格行概念」。改法是给这两个 pass
+   引入 Cell/Table 语义（cell 边界、run 起止、pad 上限 12、尾注释末列），而不是再加一条正则。
+2. **`logic` 的标准判定**：`logic` 是 IEEE 1800 §6.11 的 4 态类型（logic 即变量化的 reg），`always_comb`/`always_latch`/`always_ff`
+   在 §9.2.2.2–§9.2.2.4；IEEE 1364-2005 都没有。`grammar/verilog/token.toml` 与 `gap-language-pack-scope.md` 已声明
+   2005 范围 ⇒ **排除在标准上正确**。真问题是 UX：现在给 `unrecognized statement`/`no grammar rule matches here`，
+   用户不知道这是「SV 构造，本包只到 2005」。建议加 `unsupported-sv-construct` 诊断（词法层识别 `logic`/`always_*`/
+   `int`/`bit` 等，提示范围与替代），半天量级；SV 增量插件按 ROADMAP 另议。
+3. **验证分层：缺「共享语义底座 + 规则声明层 + 未定降级」**。现状是每个 check 插件自己遍历、自己重算上下文
+   （width_check 里已有「实例化点覆盖参数 → 目标模块内部重算」这类 elab 工作），同一事实多处推导。建议分
+   L0 token / L1 单文件树 / L2 设计（unit graph 已备）/ L3 built（elaboration 已备），规则加 `layer` 元数据、pipeline
+   按启用规则集合裁剪；`Generated::Never/Maybe/Always` 门控先做 Maybe→warning。
 #### 明确不抄（含反证与触发条件）
 
 - 📌 **不从标准 BNF 生成节点种类**（D11）。反证：747 条生产式里 122 条是纯别名、80 条是
