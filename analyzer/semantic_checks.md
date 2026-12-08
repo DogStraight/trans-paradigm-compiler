@@ -131,7 +131,20 @@ primitives = ["collect_width_src"]     # 遍历期收集（节点锚定，L2 原
 run = "_chain_walk.py:run"
 produces = ["width_src"]               # 可选：本环节产出名（供后续环节 requires）
 ast_optional = true                    # 可选：解析失败文件也执行（事实型检查，见 5.4）
+layer = "cross_file"                  # 可选：tree/cross_file/built（默认 tree，见下）
 ```
+
+> **读取层 `layer`（TODO §3.3）**：`tree` = 单文件 AST/符号表即可（默认）；
+> `cross_file` = 需要跨文件 module_index/单元图；`built` = 需要精化（elaboration）产物。
+> 引擎只用它**裁剪**：启用集里全是 tree 时不跑精化（`ProjectChecker._needs_elaboration`）。
+> 读 `CTX_ELABORATION` 的插件（inst/hier/width/latch）必须声明 `design`，否则裁剪后
+> 看到的是空容器。未知值 fail-fast。
+
+> **生成条件未决 ⇒ 降级**：条件 generate（`generate if/case` 与 `GenerateIfDecl`）
+> 的分支是否被 build 未判定，`report_rule` 把其中的 `error` 级发现降为 `warning`
+> （`analyzer/checks.py::_uncertain_generate_ids`，按 analyzer 缓存一遍 AST 走查）。
+> 与 astli 的 `Generated::Maybe` 同构；我们只有「未决」这一侧（没有真正的 top 精化）。
+
 
 ```python
 # _chain_walk.py

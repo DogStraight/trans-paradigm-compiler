@@ -16,3 +16,5 @@
 [analyzer]
 [[analyzer.postpasses]]
 run = "_latch_check.py:run_latch_check"
+# cross_file：读精化产物（CTX_ELABORATION）判 latch 上下文；tree 层裁剪时不跑精化
+layer = "cross_file"

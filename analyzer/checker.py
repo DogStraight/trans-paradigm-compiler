@@ -149,7 +149,10 @@ class ProjectChecker:
         # 阶段按契约只读 AST；窗口开始清缓存、结束释放。解析期不启用（会被改树）。
         Node.begin_children_cache()
         try:
-            self._elaborate(graph)
+            # TODO §3.3 分层裁剪：没有任何 design/built 层限制启用时，tree 规则
+            # 不需要精化产物——跳过精化（省掉语言包精化项的开销）。
+            if self._needs_elaboration():
+                self._elaborate(graph)
 
             # 2) 每个文件跑语义分析（postpass 拿到完整 module_index 与精化产物容器）
             self._analyze_all()
@@ -220,6 +223,20 @@ class ProjectChecker:
                 }
             )
         return files, any_error
+
+    def _needs_elaboration(self) -> bool:
+        """本工程的启用规则是否需要精化（TODO §3.3，postpass `layer`）。
+
+        tree 层（默认）只读单文件 AST/符号表；cross_file/built 层才需要精化产物。
+        声明式规则（`[[checks]]`）读符号表与 module_index（发现期已备），不在
+        本判定内。
+        """
+        from core.plugin_loader import get_analyzer_postpass_decls
+
+        return any(
+            d.get("layer", "tree") != "tree"
+            for d in get_analyzer_postpass_decls()
+        )
 
     def _elaborate(self, graph=None) -> None:
         """跑语言包精化项列表（ADR-0019）：建产物容器。

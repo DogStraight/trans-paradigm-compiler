@@ -35,6 +35,7 @@ import re
 from dataclasses import dataclass
 from typing import Any, Callable
 
+from core.define import Node
 from core.check_registry import (
     get_check_rules,
     get_rules_for_kind,
@@ -131,6 +132,57 @@ def active_rule_records(analyzer, context=None) -> dict[str, dict]:
     return records
 
 
+
+# ── 生成条件未决（TODO §3.3）─────────────────────────────────────────
+# 条件 generate（if/case）的某个分支是否会被 build，取决于参数/常量求值：
+# 未精化时无法判定 ⇒ 分支内的 error 级发现降为 warning（保守：宁缺勿假），
+# 与 astli 的 Generated::Never/Maybe/Always 同构（我们只有 Maybe 的一侧）。
+_GENERATE_REGION_NODES = ("GenerateBlock", "GenerateRegion")
+_GENERATE_CONDITIONAL_NODES = (
+    "IfBlock",
+    "CaseBlock",
+    "GenerateIfDecl",
+    "GenerateCaseDecl",
+)
+
+
+def _uncertain_generate_ids(analyzer) -> set[int]:
+    """条件 generate 子树内全部节点的 id（按 analyzer 缓存，只走一遍 AST）。"""
+    cached = getattr(analyzer, "_uncertain_generate_ids", None)
+    if cached is not None:
+        return cached
+    ids: set[int] = set()
+    root = getattr(analyzer, "_ast", None)
+
+    def walk(n, inside: bool, in_region: bool) -> None:
+        name = getattr(n, "node_name", "")
+        # generate … endgenerate 里的 if/case 解析成 IfBlock/CaseBlock（体裁内块），
+        # 单语句形态是 GenerateIfDecl/GenerateCaseDecl——两种都算条件生成。
+        conditional = name in _GENERATE_CONDITIONAL_NODES and (
+            in_region or name.startswith("Generate")
+        )
+        now = inside or conditional
+        if now:
+            ids.add(id(n))
+        region = in_region or name in _GENERATE_REGION_NODES
+        # 用引擎统一的子节点迭代（跨所有属性，Normalize 后形态多样：
+        # if/case 的体不在 sub_node 上）。
+        if isinstance(n, Node):
+            for c in n.iter_children():
+                walk(c, now, region)
+            return
+        for field in ("sub_node", "body"):
+            child = getattr(n, field, None)
+            items = child if isinstance(child, list) else ([child] if child is not None else [])
+            for c in items:
+                if hasattr(c, "node_name"):
+                    walk(c, now, region)
+
+    if root is not None:
+        walk(root, False, False)
+    analyzer._uncertain_generate_ids = ids
+    return ids
+
 def report_rule(
     analyzer,
     context,
@@ -153,10 +205,14 @@ def report_rule(
     if rule is None:
         _ensure_declared(analyzer, rid)
         return
+    level = str(rule.get("severity", "warning"))
+    if level == "error" and node is not None and id(node) in _uncertain_generate_ids(analyzer):
+        # 条件 generate 分支可能不被 build（TODO §3.3）：error → warning。
+        level = "warning"
     context.report(
         rule_message(rule, variant, values),
         code=rid,
-        level=str(rule.get("severity", "warning")),
+        level=level,
         node=node,
         related=related,
     )

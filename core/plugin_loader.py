@@ -690,6 +690,14 @@ def _name_list(value: Any, field: str, run: str, cdir: str) -> list[str]:
     return list(value)
 
 
+# postpass 读取层（TODO §3.3；astli 的 tree/design/built 同构）：
+#   tree   —— 单文件 AST/符号表即可（默认）
+#   cross_file —— 需要跨文件 module_index / 单元图
+#   built  —— 需要精化（elaboration）产物
+# 分层只用于**裁剪**：没有任何 design/built 规则启用时，check 跳过精化。
+_POSTPASS_LAYERS = ("tree", "cross_file", "built")
+
+
 def _load_postpasses(cdir: str, postpass_specs: list) -> list[dict[str, Any]]:
     """加载 `[[analyzer.postpasses]]` 声明（表形态，保持声明序）。
 
@@ -718,11 +726,11 @@ def _load_postpasses(cdir: str, postpass_specs: list) -> list[dict[str, Any]]:
                 f"[plugin] postpass 声明须为表（[[analyzer.postpasses]] + run），"
                 f"收到: {spec!r} ({cdir})"
             )
-        unknown = set(spec) - {"run", "produces", "requires", "ast_optional"}
+        unknown = set(spec) - {"run", "produces", "requires", "ast_optional", "layer"}
         if unknown:
             raise ValueError(
                 f"[plugin] postpass 声明含未知键: {', '.join(sorted(unknown))}"
-                f"（支持 run/produces/requires/ast_optional）({cdir})"
+                f"（支持 run/produces/requires/ast_optional/layer）({cdir})"
             )
         run = spec.get("run")
         if not isinstance(run, str) or ":" not in run:
@@ -731,6 +739,12 @@ def _load_postpasses(cdir: str, postpass_specs: list) -> list[dict[str, Any]]:
             )
         produces = _name_list(spec.get("produces"), "produces", run, cdir)
         requires = _name_list(spec.get("requires"), "requires", run, cdir)
+        layer = spec.get("layer", "tree")
+        if layer not in _POSTPASS_LAYERS:
+            raise ValueError(
+                f"[plugin] postpass '{run}' layer 未知: {layer!r}"
+                f"（支持 {'/'.join(_POSTPASS_LAYERS)}）({cdir})"
+            )
         ast_optional = spec.get("ast_optional", False)
         if not isinstance(ast_optional, bool):
             raise ValueError(
@@ -758,6 +772,7 @@ def _load_postpasses(cdir: str, postpass_specs: list) -> list[dict[str, Any]]:
                 "produces": produces,
                 "requires": requires,
                 "ast_optional": ast_optional,
+                "layer": layer,
             }
         )
     return decls

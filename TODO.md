@@ -31,10 +31,6 @@
 
 ## 三、2026-12 调研落地（四件，已锁定；不再加项）
 
-### 3.3 验证分层（同档「三项落点」3）
-- [ ] 现状：check 插件各自遍历重算上下文。做法：规则加 `layer`（tree/design/built），pipeline 按启用集合裁剪；generate 未决降 warning。
-      判据：只开 L1 规则时 check 不 elaborate（调用计数=0）+ Maybe 分支降级单测 + `pytest tests/engine/linter tests/languages/verilog` 绿。
-
 ### 3.4 模型协作面（同档「工作流面」三处）
 - [ ] 现状：有流程技能、无「tpc 怎么用」技能；PROGRESS 无固定接手顺序；注释纪律缺一句。
       判据：`skills/tpc/SKILL.md` 与 `--help` 一致（脚本比对）、PROGRESS 顶部 5 行 resume、`policy/coding-style.md` 增一句；门禁 = check_doc_refs + 行数预算。

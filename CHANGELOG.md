@@ -22,6 +22,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 > 未发布变更（下一版）。
 
 ### Added
+- **验证分层 + 未决降级（TODO §3.3，2026-12-09）**：postpass 新增可选 `layer`
+  （`tree`/`cross_file`/`built`，缺省 tree，未知值 fail-fast）；`ProjectChecker._needs_elaboration`
+  按**启用集**裁剪——全是 tree 时跳过精化（语言包精化项不再空跑）。inst/hier/width/latch
+  声明 `cross_file`（它们读 `CTX_ELABORATION`）。条件 generate（`generate if/case` 与
+  `GenerateIfDecl`）的分支是否被 build 未判定 ⇒ `report_rule` 把其中 error 级发现降为
+  warning（`_uncertain_generate_ids` 一遍 AST 走查 + analyzer 缓存）。判据
+  `tests/engine/analyzer/test_layer_gate.py`（改前红：未裁剪时 elaborator 被调）、
+  `test_generate_severity.py`（改前红：W202 在 generate 内仍 error，改后 warning；无障碍处仍 error）、
+  `test_unknown_layer_fails_fast`。
 - **格式器 Cell/Table 语义（TODO §3.2，2026-12-09）**：行级 pass 的三处"单元格边界"判据
   收口——整列为空不再占位（`assign` 与名字间 3 个空格消失）、name 列只在有 init 时补到最宽
   （`assign` 连续组的 `=` 同列）、实例端口只对齐 name 列（表达式不填充，`)` 前不再留 pad）。
