@@ -22,12 +22,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 > 未发布变更（下一版）。
 
 ### Added
-- **README 演示动图（`expand`，2026-12-09）**：`scripts/demo/{demo.tape,setup.sh,render.sh}` 录一条
-  10s 的 `tpc expand` 动图（`docs/assets/demo-expand.gif`，34KB）；画面只有 fixture 原文 + 命令 +
-  输出，与 README demo 块同一份文本（同一 fixture，已由 `check_readme_demo` 逐字校验）。
-  录制在远程 Arch 节点：vhs 2.0.0（单文件解压，无需装包）+ ffmpeg `palettegen`/`diff_mode=rectangle`
-  两段式后处理（照 astli 的 `scripts/demo/render.sh` 做法，真彩 gif 可压到几十 KB）。
-  `.gitattributes` 首次登记二进制资产（`*.gif binary`）。
+- **README 演示动图（`expand`，2026-12-09）**：`scripts/demo/` 录一条 10s 的 `tpc expand` 动图
+  （`docs/assets/demo-expand.gif`，35KB）。画面是 tmux 两栏（形状照 astli `scripts/demo/`）：
+  **左栏只放操作，右栏放同一份文件的展开前后**——两段同时在场，后出现的输出盖不掉前面的
+  （单栏录像里 `cat` 出来的原文会被后来的输出顶掉，这正是要拆栏的原因）。右栏的同步不用
+  `send-keys`：`[ -f ]` 不够（shell 先截断再执行，文件在命令跑完前就存在），改为等「非空且两次
+  采样大小不变」。文本与 README demo 块同源（同一 fixture，`check_readme_demo` 逐字校验）。
+  录制在远程 Arch 节点：vhs 2.0.0 与 tmux 3.8 都是单文件解压到 `~/bin`（无需装包，节点时钟
+  慢 33 天导致 TLS 全红，二进制用单文件 + 本机校验和核对）+ ffmpeg `palettegen`/
+  `diff_mode=rectangle` 两段式后处理。`.gitattributes` 首次登记二进制（`*.gif binary`）。
 - **README demo 单块 + 生成式门禁（2026-12-09）**：demo 由"两段手抄 before/after + 一句过渡"
   改成一个代码块（输入 → `// ---- tpc expand type_ext.v ----` → 输出），并补三行映射表
   （输入构造 / 输出构造 / 为什么）。新增 `policy/check_readme_demo.py`：解析块内标记命令 →

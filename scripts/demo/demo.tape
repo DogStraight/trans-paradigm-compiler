@@ -1,35 +1,28 @@
 # docs/assets/demo-expand.gif 的录制脚本 —— 用 scripts/demo/render.sh 跑，不要直接 vhs 这个文件。
 #
-# 画面只有两件事：fixture 原文（docs/demo/type_ext.v）和 `tpc expand` 的结果。
-# 两者都是 README demo 块里的同一份文本，所以图里的输出就是
-# policy/check_readme_demo.py 逐字校验过的那一份 —— 图会过期，文本不会。
+# 左栏只放操作，右栏放同一份文件的展开前后：两段同屏，后出现的输出盖不掉前面的。
+# 两栏里的文本与 README demo 块同源（docs/demo/type_ext.v + tpc expand 的实际输出）。
 
 Set Shell "bash"
 Set FontFamily "JetBrains Mono"
-Set FontSize 15
-Set Width 880
-Set Height 700
-Set Padding 14
+Set FontSize 13
+Set Width 1040
+Set Height 660
+Set Padding 12
 Set Theme "Catppuccin Mocha"
-Set TypingSpeed 28ms
+Set TypingSpeed 30ms
 Set Framerate 20
 Set CursorBlink false
 
-# setup.sh 的输出不录，只录它留下的干净屏（裸提示符、tpc 包装、已进 fixture 目录）。
+# 起 tmux 会话（左栏 shell / 右栏文档视图）的过程不录，只录它留下的画面。
 Hide
-Type 'source "$DEMO_SETUP"'
+Type '"$DEMO_SESSION"'
 Enter
-Sleep 1200ms
+Sleep 1500ms
 Show
 
-Type "cat type_ext.v"
+Sleep 800ms
+Type "tpc expand type_ext.v > expanded.v"
 Sleep 300ms
 Enter
-Sleep 2s
-
-Type "tpc expand type_ext.v"
-Sleep 300ms
-Enter
-Sleep 3s
-
-Sleep 1500ms
+Sleep 6000ms

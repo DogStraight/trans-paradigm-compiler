@@ -26,6 +26,8 @@ tests/differential/.tools/
 packaging/entries/
 # 讨论草稿暂存区（_drafts/，untracked——整理落档到 decisions/references/gaps/policy 后删原稿）
 _drafts/
+# 演示录制时由 `tpc expand … > expanded.v` 产生的中间文件（scripts/demo/render.sh 会清）
+docs/demo/expanded.v
 
 # 本机 agent 工作流技能（作者 + 协作者本机使用；随项目分发的工作流指引已落 docs /
 # grammar 插件 README / core/component_protocol）
