@@ -2758,6 +2758,52 @@ lexer(logos, SyntaxKind 统含 token+node) → preproc ─raw──→ parse（�
 - 📌 **单二进制 + WASM playground**：同一批 crate 供 CLI / LSP / 浏览器；explorer 把 tokens、
   预处理文本、语法树、格式化结果、lint/check、elaboration 实例树并排显示。
 
+#### 验证面清点（扒仓库，2026-12-08）
+
+astli 的"验证"不是一套，是**四层栈**，各层有独立目录、独立码表、独立严重度：
+
+| 层 | 规模 | 触发条件 | 严重度 | 载体 |
+|----|------|----------|--------|------|
+| 预处理 | 27 码 | 宏/指令/含入 | error | `preproc/src/diagnostics.rs` |
+| 语法 | 10 码 | 词法/结构 | error（`not-parsed` 在 raw 模式是 warning） | `parse/src/diagnostics.rs` |
+| 语义 check | ~50 码，41 处 `Diagnostic::error` | 需要 HIR / 展开流 / elaboration | 默认 error；**12 处按生成条件降级 warning** | `sema/src/diagnostics.rs` + `check.rs` |
+| lint | 74 条规则（tree 51 / design 16 / widths 5 / operations 2） | 单文件 raw 树，或已 elaborate 的设计 | 按组定级（correctness deny / suspicious·lowrisc warn / restriction allow） | `lint/src/rules/*` |
+
+**按缺陷类别的清单**（括号内是码/规则名，粗体是对我们最有迁移价值的）：
+
+- **连接与参数**：`unknown-port`、`unknown-parameter`、`too-many-ports/parameters/arguments`、`connected-twice`、`port-not-connected`（仅 interface / ref）、`mixed-arguments`、`unknown-argument`、`missing-argument`、`local-parameter`（覆盖 localparam）、**`unset-parameter`**（无默认值且 build 时无人给值）。
+- **名字与作用域**：`undeclared-name`、`used-before-declaration`、`unknown-definition`、`unknown-package`、`not-in-package/class/struct/interface/modport`、`ambiguous-import`、`declared-twice`、`shadowed-declaration`、`unused-import`。
+- **驱动与赋值**：**`multiple-drivers`**（build 后按变量判，含 interface 端口穿透）、`procedural-net-assignment`、`assigned-input`、`assigned-constant`、`not-assignable`、`undriven-signal`、`unconnected-input`、`implicit-net`。
+- **类型与位宽**：`incompatible-type`（只在标准明确不可转换时报）、`invalid-operand`、`not-constant`、`invalid-enum-value`、`index-out-of-range`、`empty-select`、`unsized-concat`（warning）、`width-trunc`、`width-expand`、`mixed-signedness`、`constant-comparison`、`shift-overflow`、`select-out-of-range`、`real-conversion`。
+- **时序与结构**：`inferred-latch`、`always-comb-blocking`、`always-ff-non-blocking`、`mixed-assignment`、**`always-ff-registers-only`**（always_ff 里只许 reset/clear/enable）、`async-reset-style`、`forbid-async-reset`。
+- **case 完备性**：`case-incomplete`（枚举成员或 ≤16 位选择子未覆盖）、`case-overlap`（前面的 item 已覆盖）、`duplicate-case-item`、`case-missing-default`。
+- **未使用族**：`unused-signal/parameter/genvar/type/subroutine`（都带"什么算 use"的口径选项）。
+- **风格族（lowrisc 30 条）**：命名后缀/大小写、`forbid-reg`、`generate-label`、`one-module-per-file`、`endif-comment`、`explicit-begin`、括号类等，多数带 `--fix`。
+
+**三个值得抄的机制**：
+
+1. 🔥 **生成条件门控（`Generated::Never/Maybe/Always`）**：同一检查在"确定会被 build"的构造里报 **error**，
+   在"可能不被 build"（generate 未决）里**降级 warning**，在"不会被 build"里**不报**。
+   `check.rs` 里 12 处 `if generated == Generated::Maybe { severity = Warning }` 就是这层闸门。
+   这是"宁缺勿假"的机械实现：误报只出现在确定语境，未定语境只要提示。
+2. 🔥 **诊断带 elaboration 路径**：位宽类规则的 label 形如 "as built in <实例路径>"——同一行代码在
+   不同实例化下位宽不同，提示直接指出"是按哪条实例路径算的"。
+3. 💡 **规则声明读取层**（tree/design/widths/operations），driver 只建到启用规则所需的层：
+   只开 tree 规则时**完全不 elaborate**，这是它敢在"无 filelist、无包"的裸文件上跑 lint 的原因。
+
+配套的产品面：`--list`（组+级别+一句话）、`--fix`（`forbid-reg`→`logic`、`endif-comment` 补注释、
+删多余分号等约 8 条）、`(* astli_allow = "rule, group" *)` 属性 waive（未知规则报 `invalid-waiver`，
+waiver 随节点被格式器搬动）、`--diag json` 每条带 label/labels/notes/help/expansion/included_from/fix[]。
+
+**误报纪律（他们写进决策的）**：S3 "未知即静默"（VERBATIM 或未建模构造吸收下游，作用域里有
+VERBATIM 就不报未声明名）；S5 "check 只报子集且不报假错"（替代 slang 是非目标，"对正确 UVM 报错的
+检查器比没有更糟"）；S13 generate 里的实例不需要有定义；S15 `Unknown` ≠ `x`；S10 宏写出的声明不做
+命名检查（用户改不了）；S9 class 成员不按信号规则判。
+
+**与 tpc 的对照**：我们现有 48 个 check 规则 ID（AW/CC/LC/NC/UN/TAG/MAC/EX/LAB/CSC/W/WC）。
+astli 多出来的是**elaboration 级**那一段（`multiple-drivers`、`unset-parameter`、端口连接、按实例路径
+重算的位宽），少的是"raw/片段/多语言"这一层——正好互为补集。
+
 #### 明确不抄（含反证与触发条件）
 
 - 📌 **不从标准 BNF 生成节点种类**（D11）。反证：747 条生产式里 122 条是纯别名、80 条是
