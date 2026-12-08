@@ -129,6 +129,15 @@ provenance 类项目；含"同龄人"（同期同理念项目，作为参照系�
 > "**布局意图声明化**"这一环。因此"和我们一样"的判据不是"语法是否数据"，而是
 > **新语言不改引擎**（语言知识锁在语言包目录内；深语义允许在**语言包插件**里，仍不进引擎）。
 
+### 一体化工具链（同一前端供多面）
+
+| 项目 | 关系 | 一句话价值总结 |
+|------|------|----------------|
+| [astli](https://github.com/fischeti/astli) | 架构对比 | SystemVerilog 单二进制工具链（fmt/lint/check/elab/files/deps/run/test/lsp + WASM playground）：README 明写"one preprocessor + one lossless CST 供全阶段"、零配置发现（`astli.toml` 取代 filelist）、Bender 兼容依赖与 lockfile——与 tpc"一处语法多处消费"最贴身的同龄人；语法手写（Rowan）、单语言、无布局意图声明（详见「月度盘点（2026-12）」） |
+| [mago](https://github.com/carthage-software/mago) | 架构对比 | PHP 的 lint/format/analyze/CST 一体化（Rust）；crates 分 `database`/`fingerprint`/`hir`/`semantics`/`text-edit`；上层 CLI [pun](https://github.com/shipfastlabs/pun) 复用其 parser/analyzer 库，再叠 Composer 集成与配置迁移（`pun migrate`）——"共享前端库 + 多外壳"的组织形态（详见月度盘点） |
+| [sift](https://github.com/jjba23/sift) | 架构对比 | 四方言 Lisp 的 formatter+linter+LSP **同一实现**（Guile 3，约 16k 行，零 C 依赖）：格式化 = 文本全函数且为不动点（每个 fixture 同时断言两条）、fix 单区间替换且整轮会引入 parse error 即全部丢弃、111 条规则带稳定码 `SIFT012` + `sift explain`、5 种输出（含 SARIF）（详见月度盘点） |
+| [ty](https://github.com/astral-sh/ty) | 概念参考 | Python 类型检查器 + LSP（Rust，1.0）：诊断 `error[code]` + `help:` + Did-you-mean；以 typing conformance suite 记 FP/FN 当验收口径（详见月度盘点） |
+
 ### 源到源转换（transpiler）
 
 | 项目 | 关系 | 一句话价值总结 |
@@ -2664,3 +2673,109 @@ HN：[C semantics 48 分](https://news.ycombinator.com/item?id=25395934) /
 - 💡 `ts_subtree_edit` 的失效判据 = 字节区间与节点范围**求交**（不是比例）；编辑后的节点只平移。
 - 参考：`parser.c` / `subtree.c` / `reusable_node.h` / `tree.c` / `api.h`（tree-sitter 仓库）；
   ECOOP 2026《Incremental parsing with Tree-sitter》。
+
+## 月度盘点（2026-12-08，窗口 2026-10-25 → 2026-12-08）
+
+> **口径**：追踪面 = 本文件索引内 59 个 GitHub 仓库（GraphQL 快照）；窗口内提交/发布走 REST；
+> 版本事实补 crates.io；新项目发现走 GitHub 搜索（按创建期过滤）+ HN（Algolia）+ 仓库正文。
+> 数字是 2026-12-08 快照，用于趋势判断，不追逐日精确；"窗口内"= 2026-10-25 之后。
+
+### 一、追踪面：28/59 有窗口内提交，"有提交"≠"有动态"
+
+**活跃且有事可记**
+
+| 项目 | 窗口内可核查事实 | 对 tpc 的意义 |
+|------|------------------|---------------|
+| **Veryl** | v0.22.0（10-02）/ v0.22.1（11-04）/ v0.23.0（12-02）；12-01 加 `check --explain`（按诊断码出解释）；`$define` 命名空间引用 SV 宏；reset 极性/同步继续类型化（`reset_active` 等）；大批判仿真器与 AOT-C 性能重构（layout meta memo、泛型 map、Packed bnum） | 💡 诊断稳定码 + `--explain`：规则码稳定后挂"为什么"文本，是最小可借形态 |
+| **slang** | v12.1（10-25）/ v12.2（11-20）；窗口内 100 条提交以 LRM 合规补口为主（program 层次引用、UDP init_val、specify 路径、interconnect 强度、modport export…）；多驱动诊断改为确定性顺序 | 语义 oracle 继续变强；"诊断顺序确定"是可测属性（并行检查同样适用） |
+| **verilator** | 无新 release（tag v5.054）；主线推进 program reactive region、virtual interface trigger、V3Undriven 重构；CI 接 Claude 评审，并在 `src/AGENTS.md` 写 C++ 约定 | 📌 上游也在用 agent 评审；其 lint 语义仍是 SV 事实标准之一 |
+| **CIRCT/firtool** | 1.161 → 1.164；新增 `!sv.string`、`!sv.net<T>`/`!sv.var<T>` 核心类型；ExportVerilog 多处修正；firtool 管线加"每阶段 banner" | SV 类型在 MLIR 侧被显式建模；导出层仍是真难点（与我们"渲染保真"同向） |
+| **tree-sitter** | crates 0.27.2（11-07）；窗口内以 CLI/语料测试加固为主（`--update` 边界、属性校验、CST 列号）；修"不同 external scanner 状态的栈节点被合并" | 增量解析上游无范式变化；其测试工具链可当我们 fuzz/语料门禁的对照 |
+| **topiary** | 合入 `topiary-lsp` crate + `topiary lsp` 子命令（11 月）；topiary-cli 0.8.0（10-03） | 💡 声明式 formatter 补 LSP 的最薄路径 |
+| **langium** | 4.4.x → 4.5.0；新增 `buildCst: false` 解析选项；成批 perf 提交（去 per-node promise/闭包/数组）；左递归校验 | 💡 "解析可不建 CST"与 raw 机制同向；perf 手法可作解析热点的对照清单 |
+| **MPS** | 2026.3 EAP1；新增 `mcp-tools`（技能/校验器/约束处理器、dry-run、负例测试）；模型存储转"文件-per-root 二进制" | 📌 语言工作台在加 MCP/agent 面（与 Bifrost MCP、sift LSP 同一趋势） |
+| **dprint** | 0.66.x（12-06 连发）；wasm 插件错误链/句柄/消息截断加固 | 配置驱动插件平台仍在补健壮性，无形态变化 |
+| **comby** | 用 `re` 替换 PCRE，并修 hole/性能（11-06） | 💡 去外部依赖的同向动作（"零运行时依赖"不是孤例） |
+| **pyparsing** | 修指数回溯、`Each` 边界、`QuotedString` 转义、railroad 图转义（11–12 月） | 组合子库的长期维护点清单：回溯爆炸 + 转义 |
+| **jam** | v0.0.1（11-13）：内嵌 lld + musl/libc stub，自包含工具链；comptime 大步（for/break/continue、comptime 有界类型） | 📌 "编译器自带链接器"路线；`--emit-*` 冻结转储仍是可借点 |
+| **rascal** | 0.43.0（10-15）**移除 annotations 与 std scheme**（破坏性），随后修 typechecker 性能回归 | 📌 元编程语言在收缩面，与"完成即删、不留兼容垫片"同源 |
+| LLVM / Lean 4 | LLVM 23.1.3→23.1.7 补丁版（12-02 最新）+ `llvmorg-24-init` 分支；Lean 4.35/4.36/4.37-rc | 背景噪声，无我们可借的机制变化 |
+
+**停摆/低速**（判据：窗口内无提交，或仅依赖更新）
+
+| 项目 | 最后主线提交 | 说明 |
+|------|--------------|------|
+| svlint | 2025-11-04（v0.9.5） | 我们最接近的纯规则化 lint 参照，已 13 个月无更新 |
+| sv-parser | 2026-06-10 | dalance 链整体转维护态（svls/flexlint 窗口内仅 dependabot） |
+| verible | 2026-11-30（窗口 10 提交） | 仍是格式化高精度标杆，但低速、小修为主（timeunit 分区、unused var） |
+| K framework | 2026-06-18（v7.1.337） | "语义即配置"路线近半年无主线提交 |
+| ohm | 2026-11-28（1 提交） | 差分 fuzz 修语法 bug，无新特性 |
+| Koine | 2026-10-23 | "语法即数据 + 管道"同档项目基本停摆 |
+| taichi / nom / sv2v / hdl_checker / tree-sitter-c | 2026-02 ~ 2026-09 | 无窗口内提交 |
+
+### 二、方向 2：新项目（按相关度分档）
+
+**A 档 — 同构或近邻（已入索引「一体化工具链」节）**
+
+1. **astli**（Rust，2026-08 起，7★，窗口内 5 个 release 到 v0.8.0）——SV 单二进制工具链：
+   `fmt`（默认 lowRISC 风格）/ `lint`（**用 Verible 兼容规则名**）/ `check` / `elab` /
+   `files`（按 top 出拓扑序 filelist）/ `add·update·fetch`（Bender 兼容 + `astli.lock`）/
+   `run·test`（交给 Verilator）/ `lsp`，加浏览器 WASM playground。README 的主张与我们几乎逐句重合：
+   **"one preprocessor + one lossless CST power every stage"**、零配置发现（`astli.toml` 取代
+   filelist）、"编辑器里看到的与 CI 失败的是同一份分析"。差异（各有取舍）：语法手写 Rowan 非数据、
+   单语言、无布局意图声明、依赖模型更重。
+2. **astral-sh/ty 1.0**（20.6k★，12-01 发布）——Python 类型检查器 + LSP，架构围绕 incrementality；
+   诊断 `error[invalid-typed-dict-key]` + `help:` + Did-you-mean；用 Python typing conformance suite
+   记 FP/FN（1.0 时 14/13，beta 时 224/405）。
+3. **mago**（PHP，Rust，3.6k★）——lint/format/analyze/CST 可视化一体化；crates 分
+   `database`/`fingerprint`/`hir`/`semantics`/`text-edit`/`orchestrator`。上层 CLI
+   **pun**（406★，窗口内 v0.4.x）复用 mago 的 parser/analyzer 库，再叠 Composer 集成与
+   配置迁移（`pun migrate` 从 Pint/PHP-CS-Fixer/PHPStan 转配置）。
+4. **sift**（Guile 3，2026-10-31 起，105★，v1.45.1 @12-07）——四方言 Lisp 的 formatter+linter+LSP
+   同一实现，约 16k 行、零 C 依赖、无构建步骤；**格式化 = 文本全函数 + 不动点，每个 fixture 同时断言两条**；
+   fix 单区间替换、整轮若会引入 parse error 就全部丢弃；抑制是行注释（`;; sift:disable-next-line rule`）；
+   5 种输出（含 SARIF 2.1.0）；111 条规则各带稳定码 `SIFT012` + 例子，`sift explain` 从程序里读理由。
+   → 我们的"幂等 / 后验 / fail-closed / 规则码"在另一生态的完整实证。
+
+**B 档 — 观察，暂不深调研**
+
+| 项目 | 可核查事实 | 关联 |
+|------|------------|------|
+| [ktrs](https://github.com/Hexay/ktrs)（Kotlin，Rust，72★） | 与 ktfmt 输出逐字节一致（6121/6123 文件）；CST 与编译器 PSI 逐节点一致 | 移植即对拍：把 oracle 变成验收门 |
+| [easement](https://github.com/mokevnin/easement)（70★） | 声明组件 + 允许依赖，漂移即失败（tree-sitter 驱动） | unit graph 的 declared vs actual 具体实例（见「通用工具链的图化抽象」§1） |
+| [blaze](https://github.com/indexable-inc/blaze)（3.2k★，YC F26） | Rust 增量构建/hot reload，宣称比 cargo 快至 92× | 增量层商业侧观察（块 7 远邻） |
+| [origami](https://github.com/nimble-123/origami)（ABAP，3★） | 只改布局、逐 token 自检输出、解释每个换行 | 与我们"渲染保真"同频的最小样本 |
+| [slang-format](https://github.com/sstallion/slang-format)（C++，5★） | 基于 slang CST 的 SV formatter，v0.4.0 | 另一种"格式器寄生成熟前端"的路线 |
+| [RustSys](https://github.com/lab-emi/RustSys)（Rust，4★） | 纯 Rust SV-2017 综合 + RTL lint，对标 Yosys+ABC | HDL 全栈在 Rust 侧继续补齐 |
+| [fcovlint](https://github.com/AsFigo/fcovlint)（9★） | SV 功能覆盖率 lint，BYOL（自带 linter） | 规则外置/可插拔的又一例 |
+| [rucc](https://github.com/tamnd/rucc)（Rust，13★） | C 编译器：verified rewrite rules + acyclic e-graphs | 重写阶段"规则需证明"的路线观察 |
+
+**0 牵引的同年思路**：`fmt-lang`（"规则驱动 formatter over lossless CST"）、`nmflang`（.NET
+"grammar-as-data"工作台）——都还是空壳，作"该档新增供给极薄"的旁证，不入索引。
+
+**明确不收**：2026 下半年新仓里占比最大的是"给 coding agent 用的代码图/上下文/评审"类
+（graphicle / perch / ratchet / contextcraft…）与"面向 agent 的语言"（truss / rul…）。
+前者不是语言工具链（至多是我们 MCP/审查面的邻近生态），后者是语言设计风向而非管线工程。
+
+### 三、判断（三条）
+
+1. **活跃在"语言自身"与"前端合流"，不在"配置化"**。SV 侧（slang/verilator/CIRCT/Veryl）都在加深
+   语义与类型；formatter/lint 侧的活跃供给是 Rust 重写（astli / mago·pun / ktrs / sift），验收标准
+   普遍是"与既有工具逐字节/逐诊断一致"。我们依赖的 dalance 链已停、verible 低速 ⇒ 外部 oracle 的
+   重心应从"工具行为"移向**标准 + slang 语义**，verible 继续当格式化参照但不再期待新特性
+   （对应 `tests/e2e/eval_diag_baseline.py` 的口径与 `gap-tpc-check-external-checker`）。
+2. **"一份前端供多面"已成共识，"语法是数据"仍只有我们**。astli / mago / sift / ty 四处独立地把
+   "同一前端 → 格式 / 检查 / 诊断 / LSP"当卖点（与 2026-10-11 三档定位一致），但语法都是手写宿主
+   语言代码，没有"新语言不改引擎"。差异化没变：**语言知识锁在语言包、布局意图声明化、多语言包共用引擎**。
+3. **可借的三件小事**（成本低、判据清晰）：① 诊断稳定码 + `--explain`（Veryl / sift / ty 三家同形）；
+   ② conformance/对拍套件记 FP/FN（ty、ktrs）——正好接我们 diag baseline 的口径；
+   ③ "格式器自带 LSP 子命令"（topiary、sift）——`gap-tpc-check-external-checker` 的编辑器面形态参考。
+
+### 四、下轮深调研候选（性价比序）
+
+1. **astli**（源码级）：单二进制里"包模型 + 零配置发现 + 拓扑 filelist + elab + LSP"如何切模块；
+   lint 规则名兼容 Verible 的取舍；与我们 unit graph / 片段模式的边界对照。
+2. **sift**（源码级，16k 行 Guile 可通读）：不动点/后验/fix 丢弃的实现位置；"每方言按自己报告读"
+   的组织方式（对应我们的语言包边界）。
+3. **ty**（读架构文档 + 诊断格式即可）：incrementality 的键与失效粒度；诊断码表与 help 的组织。
+
