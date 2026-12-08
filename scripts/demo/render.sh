@@ -11,6 +11,9 @@
 # 依赖：vhs、tmux、ttyd、ffmpeg、等宽字体。Arch 上
 #   sudo pacman -S vhs tmux ttyd ffmpeg
 # 用法：bash scripts/demo/render.sh [输出路径]
+#
+# 以后可加（作者 2026-12-09 提过，先不做）：画面角落显示本次 `tpc expand` 的墙钟耗时——
+# 口径按老机器（见 docs/gaps/gap-semantic-performance.md「测量口径」），慢要看得到。
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."

@@ -22,6 +22,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 > 未发布变更（下一版）。
 
 ### Added
+- **冷启动分解（2026-12-09 实测）**：单文件 `tpc expand`（13 行）里，**解析+变换+渲染只占
+  67ms（热进程）**，冷启动 1.05s ⇒ 93% 是每次调用重付的装配。逐项（Windows SSD/3.13 →
+  录制机 i3-2365M/HDD/3.14）：`load_all`（86 个 TOML）87→438ms、`setup_grammar`（265 条
+  产生式 + EXT 注入）106→1229ms、`Lexer()` 92→625ms、`LinterScanner()`（内部把前三步
+  各再来一遍）185→1737ms、`Renderer()` 29→288ms。**否掉**：linter 懒构建（`_PIPELINE_SHARED`
+  存 factory）改完 `expand`/`format`/`lint` 墙钟 1061/1049/545ms vs 改前 1054/1045/561ms
+  —— 无差别，因为每条命令都过 `_stage_lint`（`no_lint` 只由语言包 `[commands].lint`
+  决定，verilog 全 true），"省掉不跑 lint 的命令" 假设不成立，改动已撤回。
 - **README 演示动图（`expand`，2026-12-09）**：`scripts/demo/` 录一条 10s 的 `tpc expand` 动图
   （`docs/assets/demo-expand.gif`，35KB）。画面是 tmux 两栏（形状照 astli `scripts/demo/`）：
   **左栏只放操作，右栏放同一份文件的展开前后**——两段同时在场，后出现的输出盖不掉前面的

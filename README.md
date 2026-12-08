@@ -21,7 +21,8 @@ problem is closed, and *attached as language-pack plugins* where it is open.
 `tpc expand` on a typed-port group: the declaration disappears and plain
 Verilog comes out. The recording writes the result to a file so both sides stay on
 screen; the [demo block](#the-core-idea-three-zones) below is the same expansion,
-verbatim.
+verbatim. Recorded from [docs/demo/type_ext.v](./docs/demo/type_ext.v) by
+[`scripts/demo/render.sh`](./scripts/demo/render.sh) (vhs + tmux, ~14s).
 
 ## The core idea: three zones
 
@@ -94,7 +95,8 @@ endmodule
 `type` is data, not engine knowledge: it expands to plain Verilog before anything
 reaches the renderer. The input file is
 [docs/demo/type_ext.v](./docs/demo/type_ext.v), and this block is regenerated from
-it by `policy/check_readme_demo.py` — so the two halves cannot drift apart.
+it by `policy/check_readme_demo.py` — so the two halves cannot drift apart. The
+recording at the top of this page is the same run.
 
 | Input construct | Output construct | Why |
 | :-- | :-- | :-- |
