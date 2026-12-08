@@ -94,12 +94,13 @@ def test_format_source_no_trailing_whitespace():
 
 
 def test_style_loaded_from_config():
-    """缩进来自 renderer.style.indent（单一来源）；折行阈值来自 formatter.style。"""
+    """缩进与硬行宽都来自 renderer.style（indent / line_width，单一来源）。"""
     from core.config_registry import ConfigRegistry
     from grammar.verilog.plugins.formatter.style import load_style
     style = load_style()
-    assert style["indent_width"] == ConfigRegistry.get("renderer.style")["indent"]
-    assert style["max_line_width"] == ConfigRegistry.get("formatter.style.max_line_width")
+    renderer_style = ConfigRegistry.get("renderer.style")
+    assert style["indent_width"] == renderer_style["indent"]
+    assert style["max_line_width"] == renderer_style["line_width"]
 
 
 def test_style_single_source_drives_format(tmp_path):
@@ -118,17 +119,10 @@ def test_style_single_source_drives_format(tmp_path):
     pack = tmp_path / "verilog"
     shutil.copytree(repo / "grammar" / "verilog", pack)
     style_toml = pack / "base" / "_style.toml"
-    style_toml.write_text(
-        style_toml.read_text(encoding="utf-8").replace("indent = 4", "indent = 2"),
-        encoding="utf-8",
-    )
-    fmt_toml = pack / "plugins" / "formatter" / "tpc.toml"
-    fmt_toml.write_text(
-        fmt_toml.read_text(encoding="utf-8").replace(
-            "max_line_width = 100", "max_line_width = 60"
-        ),
-        encoding="utf-8",
-    )
+    style_text = style_toml.read_text(encoding="utf-8")
+    style_text = style_text.replace("indent = 4", "indent = 2")
+    style_text = style_text.replace("line_width = 100", "line_width = 60")
+    style_toml.write_text(style_text, encoding="utf-8")
     src = (
         "module m(input clk, input [7:0] a, output reg [7:0] q);\n"
         "wire [7:0] sum;\n"
@@ -150,6 +144,13 @@ def test_style_single_source_drives_format(tmp_path):
         q_line = next(ln for ln in out.splitlines() if "q <= sum;" in ln)
         assert len(q_line) - len(q_line.lstrip()) == 6, out
         assert max(len(ln) for ln in out.splitlines()) <= 60, out
+        # 同一 line_width 也是 ST003 的来源（formatter 与 linter 共读一处）
+        from linter.scanner import LinterScanner
+
+        scanner = LinterScanner(
+            rules_dir=str(pack), ext_dirs=[os.path.join(str(pack), "plugins")]
+        )
+        assert "ST003" in [d.code for d in scanner.scan(src)], out
     finally:
         ConfigRegistry.load_language(
             DEFAULT_RULES_DIR,

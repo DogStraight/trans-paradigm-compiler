@@ -32,23 +32,23 @@ parse 23–39%，见 `docs/gaps/gap-semantic-performance.md`）。历史见 CHAN
 **当前 4 / 10（块 1、3、6、10 ✅；块 2 主体 ✅、L1 残余①拆出）**。
 每块判据（"改前红"）与止损在锚档；开工顺序 = 1 → 2/3 → 4 → 5/6 → 7 → 8 → 10（收口前必修）→ 9。
 gap 纳入/不纳入逐条见 gap 档「Gap 纳入调查」；parser 解析回溯余量不纳入（0.1.6 候选，块 1 先量化）；
-T4 跨包重复轴见 `gap-cross-pack-duplication.md`（D1 ✅ → 块 10；D2 部分 ✅（两处死配置+
-缩进源）、D9 ✅；其余 D2 行宽/D3/D5–D8/D10 → 0.1.6）。
+T4 跨包重复轴见 `gap-cross-pack-duplication.md`（D1 ✅ → 块 10；D2 ✅（两处死配置 +
+indent/line_width 单一源）、D9 ✅；其余 D3/D5–D8/D10 → 0.1.6）。
 
 ## 下一轮入口（每轮替换，不追加）
 
-- **意图**：两类收口已落——① 声明-消费脱节：`formatter.wrap` 点键修复 + 类门禁
-  （`test_config_declaration_consumers`）；② 知识层失真：`MODEL_INDEX` 符号锚点门禁
-  （7 处失效锚点已修）+ T3/渗透/include 快照同步。下一轮：D2 剩余**行宽单一源**、
-  **D5b**（ifdef 生产不可达）或工程短板 P1（门禁自证）。
+- **意图**：D2 已收口（两处死配置 + indent/line_width 单一源 `renderer.style`；
+  类门禁 `test_config_declaration_consumers`）；知识层失真已收口（`MODEL_INDEX` 符号
+  门禁 + 7 处失效锚点 + 快照同步）。下一轮：**D5b**（ifdef 生产不可达）或工程短板
+  P1（门禁自证：扫描面下限 + per-mutation timeout + 干净快照）。
 - **待验证假设**：类门禁只覆盖**字面量键**（f-string/变量拼接的动态键不在静态面，
-  由运行时路径兜底）；`max_inline`（Doc IR 预算）与 `max_line_width`（硬折行）已定性为
-  不同真相、不合并；行宽是否合并仍待定（需跨 formatter/linter 的声明面决策）。
-  块 4 热缓存上限 POC 已验证（生产化仍缺失效键/只读 AST 契约/编辑路径）；atom 候选
-  索引 R2 留 0.1.6；全量 packrat/失败记忆化经评审否掉。
+  由运行时路径兜底）；`max_inline`（Doc IR 预算）与 `line_width`（硬折行）是不同真相，
+  不合并（已落地为 `renderer.style` 的两个独立键）。块 4 热缓存上限 POC 已验证
+  （生产化仍缺失效键/只读 AST 契约/编辑路径）；atom 候选索引 R2 留 0.1.6；全量
+  packrat/失败记忆化经评审否掉。
 - **台账**：0.1.4 已发布；0.1.5 块 1/3/6/10 ✅、块 2 主体 ✅（L1 拆出）；A 类 4 项 ✅；
-  T4-D9 ✅、D2 部分 ✅（行宽待定）；声明-消费脱节 ✅（字面量面）、知识层 ✅
-  （MODEL_INDEX）；块 4/5/7/8/9 待开工。
+  T4-D9 ✅、D2 ✅；声明-消费脱节 ✅（字面量面）、知识层 ✅（MODEL_INDEX）；
+  块 4/5/7/8/9 待开工。
 
 ## 估算依据（对照锚，可复核）
 

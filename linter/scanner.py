@@ -57,7 +57,9 @@ _macro_hygiene_cfg: dict = declare_cfg(
 
 # linter.style_check
 #   #sym:config = [style_check]
-#   格式: dict — { enabled, trailing_whitespace, tab_character, max_line_width }
+#   格式: dict — { enabled, trailing_whitespace, tab_character }
+#   行宽上限不在本段：单一来源 = [renderer].style.line_width（与折行阈值共读；
+#   旧键 max_line_width 出现 → fail-fast，不留双源）。
 # 语言包未声明（或 enabled=false）→ ST 检查器不注册（零开销）——
 # 与 MH 的区别：ST 子检查以布尔开关驱动（无“关键字缺省即空转”形态），
 # 故缺省取 False（未声明的语言包明确不检，而非注册后空转）。
@@ -385,7 +387,22 @@ class LinterScanner:
             # 排版卫生（ST 族）：扫**原始源码行**（排版事实在字符层，
             # token 化不提供尾随空白/行长信息）
             if _style_check_cfg.get("enabled", False):
-                registry.add(StyleChecker(source, _style_check_cfg))
+                if "max_line_width" in _style_check_cfg:
+                    raise ConfigError(
+                        "[linter] style_check.max_line_width 已迁移到 "
+                        "[renderer].style.line_width（单一源，与折行阈值共读）"
+                    )
+                try:
+                    _style = ConfigRegistry.get("renderer.style")
+                    _line_width = int(_style["line_width"])
+                except (KeyError, RuntimeError, TypeError, ValueError) as exc:
+                    raise ConfigError(
+                        "[linter] style_check 需要语言包声明 "
+                        "[renderer].style.line_width（ST003 行宽单一源）"
+                    ) from exc
+                _style_cfg = dict(_style_check_cfg)
+                _style_cfg["max_line_width"] = _line_width
+                registry.add(StyleChecker(source, _style_cfg))
 
         # ── P2: 语句发现 + 扁平检查 ─────────────
         # discovery 产出多层级树（children 嵌套）；深度优先遍历把每个节点

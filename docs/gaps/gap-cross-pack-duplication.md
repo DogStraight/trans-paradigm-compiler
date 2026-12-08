@@ -1,7 +1,7 @@
 # Gap — 跨包重复实现（同一能力两套可执行载体、互不通用）
 
-- 状态：**部分收敛**（D9 已收敛：linter 检查族挂载协议统一；D2 部分收敛：两处死配置
-  修复 + 缩进单一源，行宽待定；剩余 = D2 行宽、D3、D5–D8、D10；**→ 0.1.6 架构轴**，
+- 状态：**部分收敛**（D9 已收敛：linter 检查族挂载协议统一；D2 已收敛：两处死配置 +
+  indent/line_width 单一源；剩余 = D3、D5–D8、D10；**→ 0.1.6 架构轴**，
   排期顺序见 `ROADMAP.md`「跨包重复收敛」）
 - 关联：`gap-engine-abstraction-audit.md`（T3 台账——本档补「跨包重复实现」轴）；`gap-language-penetration.md`（相邻：引擎持语言语义）；`gap-feature-scatter.md`（P-A 同一事实多处登记）
 - 参照：—
@@ -17,14 +17,14 @@
 2. 互不通用：改一门语言不动另一门；第三门语言只能二选一或抄写；
 3. 有可证伪证据（最小复现命令或探针）；只有代码阅读的记「观察，未复现」。
 
-**结论级别 `partial`**：D2/D5b/D6 有自有复现，其余为代码/配置面确证或评审探针（未跑全量）。
+**结论级别 `partial`**：D5b/D6 有自有复现，其余为代码/配置面确证或评审探针（未跑全量）。
 本轮**未**覆盖：c4/yaml 与两主包的重复（仅作参照）、性能面、第三方生态输入。
 
 ## 台账（T4：2026-11-27）
 
 | # | 能力 | C 侧载体 | Verilog 侧载体 | 性质 | 等级 |
 |---|---|---|---|---|---|
-| D2 | 语言样式/页宽 | renderer `[style]` 单套 | renderer `[style]`（indent/max_inline）+ formatter `[formatter.style]`（仅折行阈值）+ linter `[style_check]`（行宽） | **部分收敛**（死配置已修 + 缩进单一源；行宽仍两处） | 高 |
+| D2 | 语言样式/页宽 | renderer `[style]` 单套 | renderer `[style]`（indent / line_width / max_inline）；formatter 与 ST003 共读 line_width | **已收敛**（两处死配置修复；indent/line_width 单一源；max_inline 独立） | — |
 | D3 | 整型常量表达式求值 | 引擎 `[condition]` + `condition.py` | 包内 3 套 Python 求值器 | 真重复（算法） | 高 |
 | D5 | 格式化的注释/指令拼写与输入契约 | renderer 声明驱动（`comment_syntax`） | formatter 硬编码 8+ 处；ifdef 家族生产不可达 | 真重复（两套输入契约） | 高·复现（D5b） |
 | D6 | 空体宏调用往返 | 无策略（默认 splice） | `macro_policy` Python 策略 | 单套实现·不可复用 | 高·复现 |
@@ -33,36 +33,24 @@
 | D9 | linter 检查挂载 | `[linter] macro_syntax`（2026-12-08 起） | `[linter]` 键（macro_hygiene/style_check） | **已收敛**（挂载协议统一：`[linter]` 检查族 → `linter.<检查名>`，能力面 `linter.rules`） | — |
 | D10 | 跨文件单元/定义索引 | 图只有 include 边、无定义索引 | `module_index` → 图 definitions + 检查直读 | 半重复（一个能力三条消费路径） | 中·探针 |
 
-## 真重复（D2–D3、D5–D6）
+## 真重复（D3、D5–D6；D2 已收敛）
 
-### D2. 语言样式/页宽声明（**部分收敛，2026-12-08**）
-- 现状：renderer `[style]`（`base/_style.toml` 的 `indent`/`max_inline`）是**布局事实唯一来源**；
-  formatter 只声明独有的折行阈值 `[formatter.style] max_line_width`（缩进改为读
-  `renderer.style.indent`）；linter ST003 仍单独声明 `[style_check] max_line_width`。
-- **已修**：`[formatter.style]` 曾是**死配置**——`formatter/style.py` 按表键
-  `formatter.style` 读取，而 `ConfigRegistry` 把内联表展平成
-  `formatter.style.indent_width` / `.max_line_width` ⇒ `KeyError` 被当"未声明"，永远取
-  代码默认 4/100（声明值与默认值恰好相同，故长期未暴露）。修复 = 按展平点键读取；
-  缩进单一来源改为 `renderer.style.indent`（`[formatter.style].indent_width` 删除）。
-  判据：临时包 `indent=2` + `max_line_width=60` ⇒ format 缩进 2、按 60 折行
-  （`tests/languages/verilog/test_formatter_config.py::test_style_single_source_drives_format`，
-  在旧 loader 上红：`assert 4 == 2`）。
-- **已定性**：`max_inline`（Doc IR 行内预算 40）与 `max_line_width`（硬折行阈值 100）
-  **不是同一真相**，不合并；`indent` 与 `indent_width` 是同一真相 ⇒ 单一源。
-- **剩余（未闭环）**：**行宽**仍两处声明（formatter `max_line_width` / linter
-  `style_check.max_line_width`，后者的注释自认"改一处须同步"）。方向 = 单一宽度源
-  （formatter 与 ST003 共读一处）或至少加一致性门禁；判据 = 临时包宽度 60 时
-  format 折行与 ST003 阈值同为 60。
-- **同类第二例（2026-12-08 已修）**：`[formatter.wrap]` 也是死配置——
-  `passes/wrap.py::_load_wrap_config` 按父表键读 `ConfigRegistry.get("formatter.wrap")`
-  （内联表被展平成 `formatter.wrap.over_column_penalty` / `formatter.wrap.break_penalties.*`）
-  ⇒ `KeyError` 落入默认值，声明的惩罚表/超列惩罚从未生效（值恰好等于代码默认，故不可见）。
-  修法 = 逐点键读取；判据：临时包 `over_column_penalty=999` / `break_penalties.comma=7`
-  ⇒ `_load_wrap_config()` 返回 999/7（旧实现返回 10/1）
-  （`tests/languages/verilog/test_formatter_config.py::test_wrap_config_flat_keys_drive_penalties`）。
-- **类门禁（2026-12-08）**：`tests/policy/test_config_declaration_consumers.py` 对每个内置包
-  断言"代码读取的**字面量键**不得是被展平父表"（未声明但存在 `K.*` 子键 ⇒ 必然 KeyError）。
-  改前红（`formatter.wrap`），改后绿；这是本类问题的机械防线。
+### D2. 语言样式/页宽声明（**已收敛，2026-12-08**）
+- 现状：`[renderer].style` 是布局事实的**唯一来源**：`indent`（缩进）、`max_inline`
+  （Doc IR 行内预算）、`line_width`（硬行宽）。formatter 与 linter ST003 共读
+  `renderer.style.line_width`；`[formatter.style]` 整段删除。
+- **两处死配置已修**（同一形状：读父表键）：
+  - `[formatter.style]`：`formatter/style.py` 按表键 `formatter.style` 读，内联表被展平
+    成点键 ⇒ `KeyError` → 永远取默认 4/100；
+  - `[formatter.wrap]`：`passes/wrap.py::_load_wrap_config` 同样读父表 ⇒ 惩罚参数从未生效。
+  两段声明值都恰好=代码默认，故长期未暴露。修法 = 逐点键读取。
+- **已定性**：`max_inline`（40，Doc IR 预算）与 `line_width`（100，硬折行）**不是同一真相**，
+  不合并；`indent` 与 `indent_width` 是同一真相 ⇒ 单一源。
+- 判据：临时包 `indent=2` + `line_width=60` ⇒ `format` 缩进 2、按 60 折行，且同包 ST003
+  也在 60（`tests/languages/verilog/test_formatter_config.py::test_style_single_source_drives_format`；
+  旧实现红：`assert 100 == 60` / 早前 `assert 4 == 2`）。
+- **类门禁**：`tests/policy/test_config_declaration_consumers.py` 对每个内置包断言"代码读取的
+  字面量键不得是被展平父表"（改前红 `formatter.wrap`，改后绿）。
 
 ### D3. 整型常量表达式求值
 - 引擎：`preprocessor/condition.py` 声明驱动（算子/优先级/字面量由 `[condition]` 给），目前只接 C 的 `#if`。
@@ -159,4 +147,4 @@
 - 复现入口：D6 见本文命令；D5b 见 `grammar/verilog/plugins/formatter/passes/ifdef.py` 的 spy 探针（临时脚本，未入库）
 - 机制文档：`renderer/renderer_architecture.md`（世界 A/B 接受面）、`core/engine_capabilities.py`（能力面）、
   `core/check_registry.py` + `analyzer/checks.py`（检查规则框架）、`core/component_protocol.md`（能力插件契约）
-- 排期：D2 行宽、D3、D5–D8、D10 = 0.1.6（`ROADMAP.md`「跨包重复收敛」）。
+- 排期：D3、D5–D8、D10 = 0.1.6（`ROADMAP.md`「跨包重复收敛」）。

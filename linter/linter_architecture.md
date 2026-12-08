@@ -52,8 +52,8 @@ flowchart LR
   未声明该段的语言包不注册检查器。
 - **ST 排版卫生**（同 P0 组，文件级）：`StyleChecker` 扫**原始源码行**——
   尾随空白（ST001）/ 制表符（ST002；尾随制表符归 ST001 不双报）/ 行长超限
-  （ST003，上限 `[style_check].max_line_width`，与 formatter 折行阈值同值
-  约定）。子检查各自开关，未声明该段（或 enabled=false）的语言包不注册；
+  （ST003，上限 `[renderer].style.line_width`，与 formatter 折行阈值
+  共读同一键）。子检查各自开关，未声明该段（或 enabled=false）的语言包不注册；
   v1 边界：ST002 按行扫（字符串内 tab 同样计入）、行长按字符数计（tab 计 1）。
 - **宏定义形式语法**（文件级，原始源码）：`macro_syntax_diagnostics` 检 `#define` 的
   宏名/形参表/宏体算子形态——宏定义行已被扫指令消费、不进输入流，故必须在原文上查。

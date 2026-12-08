@@ -1259,7 +1259,7 @@ _CONFIG_DEFAULTS: dict[str, Any] = {}
 ⚠ 为什么必须记默认值（2026-09-26 修跨语言串味）：`_push_loaded_config` 原先在
 `KeyError` 时"保留模块当前值"（注释写的是"保留模块默认值"，但代码没推任何东西）——
 而"当前值"可能是**上一个语言**推的。实测症状：先扫 verilog 再 `load_all("grammar/c")`，
-C 包未声明 `linter.style_check` ⇒ 模块级变量仍是 verilog 的（`max_line_width=100`）⇒
+C 包未声明 `linter.style_check` ⇒ 模块级变量仍是 verilog 的（`trailing_whitespace=True`）⇒
 C 源上跑起 verilog 的排版检查，长行报出 `ST003`（跨语言检查规则泄漏，见 `TODO.md`）。
 """
 

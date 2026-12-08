@@ -1,19 +1,12 @@
 """style.py — formatter 风格参数加载 + 行首缩进量化
 
-从语言包 tpc.toml 的 `[formatter.style]` 读取（配置驱动，不硬编码）：
-  - indent_width: 缩进空格数（默认 4）
-  - max_line_width: 折行阈值（默认 100）
+从语言包 `[renderer].style` 读取（配置驱动，不硬编码）：
+  - indent → indent_width（默认 4；format 与纯渲染同一事实）
+  - line_width → max_line_width（默认 100；与 linter ST003 共读同一键）
 
-⚠ **键形态是展平后的点键**（`formatter.style.indent_width` /
-`formatter.style.max_line_width`）：`ConfigRegistry` 把内联的
-`[formatter.style]` 表递归展平，故不存在名为 `formatter.style` 的表键。
-早期实现按表键读取 ⇒ `KeyError` 被当成"未声明"、永远取代码默认值——声明形同
-死配置（2026-12-08 定性；默认值与声明值恰好相同，故长期未被发现）。文件式声明
-（`file/section`）不受支持：那会绕过展平约定，直接 fail-fast（不留双路径）。
-
-缺省值保证无配置也可用（fallback 到代码内默认）。`line_indent_width` 是各
-pass 共用的行首空白量化（原先在 `passes/indent.py` / `passes/ifdef.py` 各存
-一份同体实现）。
+`max_inline`（Doc IR 行内预算）不是硬行宽，不在此读取。
+缺省值保证无配置也可用。`line_indent_width` 是各 pass 共用的行首空白量化
+（原先在 `passes/indent.py` / `passes/ifdef.py` 各存一份同体实现）。
 """
 
 from __future__ import annotations
@@ -24,12 +17,11 @@ def load_style() -> dict:
 
     **缩进单一来源 = `renderer.style.indent`**：缩进是语言包的一种布局事实，
     format 与非 format 渲染必须同一个值（D2 判据：临时包 indent=2 时两者同为 2）。
-    `[formatter.style]` 只保留 formatter 独有的折行阈值 `max_line_width`
-    （与 renderer 的 `max_inline` 是不同真相：前者是硬折行阈值，后者是 Doc IR
-    行内预算）。
-
-    约定：组件本地配置只支持**内联表**（键展平为 `formatter.style.<key>`）；
-    文件式声明（`{ file, section }`）不受支持。
+    `renderer.style` 同时是**缩进**与**硬行宽**的单一来源：
+      - `indent` → `indent_width`
+      - `line_width` → `max_line_width`（linter ST003 也读同一键，不再有
+        `[formatter.style]` 的第二份声明）
+    `max_inline` 是 Doc IR 行内预算，与硬行宽是不同真相，不合并。
     """
     from core.config_registry import ConfigRegistry
 
@@ -39,15 +31,11 @@ def load_style() -> dict:
         renderer_style = ConfigRegistry.get("renderer.style")
     except (KeyError, RuntimeError):
         renderer_style = None
-    if isinstance(renderer_style, dict) and "indent" in renderer_style:
-        result["indent_width"] = int(renderer_style["indent"])
-    # 折行阈值：formatter 私有声明（展平点键；未声明 → 代码默认 100）
-    try:
-        value = ConfigRegistry.get("formatter.style.max_line_width")
-    except (KeyError, RuntimeError):
-        pass
-    else:
-        result["max_line_width"] = int(value)
+    if isinstance(renderer_style, dict):
+        if "indent" in renderer_style:
+            result["indent_width"] = int(renderer_style["indent"])
+        if "line_width" in renderer_style:
+            result["max_line_width"] = int(renderer_style["line_width"])
     return result
 
 

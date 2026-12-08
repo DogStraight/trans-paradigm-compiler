@@ -50,6 +50,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `pyright --project pyrightconfig.strict.json` → 全仓 **0 errors / 0 warnings**（改动文件单独跑同为 0）。
 
 ### Fixed
+- **行宽单一源（T4-D2 收口，2026-12-08）**：`[renderer].style` 新增 `line_width`；
+  formatter 与 linter ST003 共读；删 `[formatter.style]`（整段）与
+  `[style_check].max_line_width`；`[linter] style_check` 出现旧键或缺少
+  `renderer.style.line_width` 即 fail-fast。判据：临时包 `indent=2` + `line_width=60`
+  ⇒ format 缩进 2、按 60 折行，ST003 也在 60（旧实现 `assert 100 == 60` 红）。
+  **验证**：全量 `pytest tests` **4681 passed / 7 skipped**；A/B verilog CLI 产物 **0/144**；
+  `pyright` 改动文件 0 errors。
 - **`[formatter.wrap]` 死配置（T4-D2 第二例，2026-12-08）**：`_load_wrap_config()` 按父表键
   `ConfigRegistry.get("formatter.wrap")` 读取，而内联表被展平成
   `formatter.wrap.over_column_penalty` / `formatter.wrap.break_penalties.*` ⇒ `KeyError`

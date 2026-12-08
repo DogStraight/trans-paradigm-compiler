@@ -57,18 +57,15 @@ break_distance = 3
 # 结构边界映射（token/规则 → 结构类别）**不从本文件配置**——由各规则自身的
 # [RuleName.analyzer] scope = { kind = "..." } 声明，boundary.py 从语法规则推导。
 
-# 风格参数：**只声明 formatter 独有的折行阈值**（缺省 100）。
-# 缩进不在本段声明——单一来源是 [renderer].style 的 indent（见 base/_style.toml）：
-# format 与非 format 渲染必须同一个缩进事实（T4-D2 判据）。
-[formatter.style]
-max_line_width = 100
+# 风格参数不在本组件声明：缩进与硬行宽统一由 [renderer].style 提供
+# （indent / line_width，见 base/_style.toml；T4-D2 单一源判据）。
 
 # 折行决策参数（Verible 惩罚模型参考）：
 # - break_penalties: 断点类型 → 惩罚值。逗号最低（最自然的断点），
 #   逻辑/算术/三目递增。折行选择"总惩罚最小"的断点而非最右贪心。
 # - over_column_penalty: 每超 1 列的惩罚系数。折后行可略超 max_line_width
 #   但加重惩罚——权衡"折两行某行略超" vs "不折全超"。
-# max_width 复用 [formatter.style].max_line_width。
+# max_width 复用 [renderer].style.line_width（单一源）。
 [formatter.wrap]
 over_column_penalty = 10
 break_penalties = { comma = 1, logic = 10, arith = 20, ternary = 30 }

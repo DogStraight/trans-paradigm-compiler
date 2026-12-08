@@ -174,7 +174,7 @@ resolved = ConfigRegistry.resolve("grammar/c4", plugins_dir="grammar/c4/plugins"
 ```
 
 **实测症状（修前）**：同一进程里先扫 verilog，再 `load_all("grammar/c")` 扫 C 源——
-C 包不声明 `linter.style_check`，于是模块变量仍是 verilog 的配置（`max_line_width=100`）
+C 包不声明 `linter.style_check`，于是模块变量仍是 verilog 的配置（`trailing_whitespace=True`）
 ⇒ **C 源上跑起 verilog 的排版检查**，长行报 `ST003`。这就是"跨语言检查规则泄漏"
 （`TODO.md` 旧项）；同一机制也影响 `linter.macro_hygiene` 与其它只被部分语言包声明的 key。
 

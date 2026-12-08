@@ -5,3 +5,5 @@
 [style]
 indent = 4
 max_inline = 40
+# 硬行宽（formatter 折行阈值 + linter ST003 上限的**单一来源**；两者共读此键）
+line_width = 100

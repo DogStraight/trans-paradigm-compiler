@@ -195,8 +195,9 @@ Style entry points:
 
 - **Project defaults** — `config/tpc_config.json` (pipeline stage toggles,
   `format_output`, macro `define`/`undefine`, include dirs).
-- **Language pack style** — `[formatter.style]` in
-  `grammar/<lang>/base/_style.toml` (`indent_width`, `max_line_width`, …).
+- **Language pack style** — `[renderer].style` in
+  `grammar/<lang>/base/_style.toml` (`indent`, `line_width`, `max_inline`; also
+  read by the formatter and linter ST003).
 - **Where does this config value come from?** — `tpc config dump`.
 
 Python API 参考：各模块用法见就近 docstring（main.py / pipeline / 各子包 README）。

@@ -133,7 +133,7 @@ provenance 类项目；含"同龄人"（同期同理念项目，作为参照系�
 
 | 项目 | 关系 | 一句话价值总结 |
 |------|------|----------------|
-| [astli](https://github.com/fischeti/astli) | 架构对比 | SystemVerilog 单二进制工具链（fmt/lint/check/elab/files/deps/run/test/lsp + WASM playground）：README 明写"one preprocessor + one lossless CST 供全阶段"、零配置发现（`astli.toml` 取代 filelist）、Bender 兼容依赖与 lockfile——与 tpc"一处语法多处消费"最贴身的同龄人；语法手写（Rowan）、单语言、无布局意图声明（详见「月度盘点（2026-12）」） |
+| [astli](https://github.com/fischeti/astli) | 架构对比 | SystemVerilog 单二进制工具链（fmt/lint/check/elab/files/deps/run/test/lsp + WASM playground）：README 明写"one preprocessor + one lossless CST 供全阶段"、零配置发现（`astli.toml` 取代 filelist）、Bender 兼容依赖与 lockfile——与 tpc"一处语法多处消费"最贴身的同龄人；语法手写（Rowan）、单语言、无布局意图声明（详见「astli 深调研」） |
 | [mago](https://github.com/carthage-software/mago) | 架构对比 | PHP 的 lint/format/analyze/CST 一体化（Rust）；crates 分 `database`/`fingerprint`/`hir`/`semantics`/`text-edit`；上层 CLI [pun](https://github.com/shipfastlabs/pun) 复用其 parser/analyzer 库，再叠 Composer 集成与配置迁移（`pun migrate`）——"共享前端库 + 多外壳"的组织形态（详见月度盘点） |
 | [sift](https://github.com/jjba23/sift) | 架构对比 | 四方言 Lisp 的 formatter+linter+LSP **同一实现**（Guile 3，约 16k 行，零 C 依赖）：格式化 = 文本全函数且为不动点（每个 fixture 同时断言两条）、fix 单区间替换且整轮会引入 parse error 即全部丢弃、111 条规则带稳定码 `SIFT012` + `sift explain`、5 种输出（含 SARIF）（详见月度盘点） |
 | [ty](https://github.com/astral-sh/ty) | 概念参考 | Python 类型检查器 + LSP（Rust，1.0）：诊断 `error[code]` + `help:` + Did-you-mean；以 typing conformance suite 记 FP/FN 当验收口径（详见月度盘点） |
@@ -2674,6 +2674,122 @@ HN：[C semantics 48 分](https://news.ycombinator.com/item?id=25395934) /
 - 参考：`parser.c` / `subtree.c` / `reusable_node.h` / `tree.c` / `api.h`（tree-sitter 仓库）；
   ECOOP 2026《Incremental parsing with Tree-sitter》。
 
+### astli（Rust）— SystemVerilog 单二进制工具链（2026-12-08 深调研，源码镜像 `E:\research\astli`）
+
+**镜像与规模**：`v0.8.0`（commit 8072a5c，2026-12-06）浅 clone；16 个 crate、约 11 万行 Rust；
+`docs/` 11 篇设计档（plan / grammar-coverage / preprocessor / formatter / sema / packages / lsp /
+build / cli / api / limitations）；测试数据 684 个 `.sv` fixture + 10 个真实设计仓（openTitan /
+ibex / cva6 / cheshire / snitch_cluster / axi / FlooNoC / common_cells / iDMA / uvm-verilator，
+全部 pin commit）+ sv-tests 一致性套件 + eda-benchmarks 性能基准。
+
+**作者自述定位**（`plan.md` §1）：优先级依次是"自己想用的格式器"（在 `ifdef` 多、UVM 宏多的真实
+代码上正确）、"可复用的无损语法层"、"独立预处理器 crate"、"语义分析（名字/常量/类型/elaboration）"、
+"设计靠发现而非 filelist"、"构建/运行交给仿真器"。非目标：仿真、综合、替代 slang、先做 Annex A 全覆盖、
+Verilog-95 模式。
+
+**管线（两流一语法）**：
+
+```
+lexer(logos, SyntaxKind 统含 token+node) → preproc ─raw──→ parse（事件式递归下降 + snapshot/rollback）
+                                                    │              → rowan 无损 CST
+                                                    │                 ├→ fmt（Doc IR + 后置对齐 + 透明性断言）
+                                                    │                 ├→ index（顶层声明/引用摘要）
+                                                    │                 └→ sema（HIR → scopes → constants → types → elab）
+                                                    └expanded（宏展开/含入/条件，逐 token provenance）
+                                                                       └→ sema / lint（design、built 层）
+```
+
+- **raw 流**：指令、宏调用、每个条件分支都留作结构，不跟 `include`；格式器与 LSP 的"缓冲区请求"读它。
+- **expanded 流**：展开宏、跟含入、算条件，逐 token 带 provenance；parser 对两种流是同一个（泛型），
+  expanded 树可跨多文件（D19/D20）。
+- **trivia 是树里的 token**：引导 trivia 归后一个节点，同行注释归前一个 token；格式器在此之上自己
+  规划注释位置（`comments.rs`），树不改写 trivia。
+
+#### 逐阶段对比（astli vs tpc）
+
+| 阶段 | astli | tpc | 判读 |
+|------|-------|-----|------|
+| 语法来源 | 手写事件式递归下降；**树文法 `astli.ungram`（646 行）→ 生成 typed views**，生成码 checked-in + 过期测试 | TOML 声明式语法 + 引擎运行时推导结构 | 同为"树形状与代码分离"，他们只把**视图**生成掉，parser 仍手写 |
+| 树模型 | rowan green/red（Roslyn 模型），节点种类手写（122/747 生产式是纯别名、80 个 `*_identifier`，故不从 Annex A 生成，D11） | Node 树 + raw 机制（宏体入树/片段） | 他们的 D11 反对的是**从标准 BNF 生成**，不是"语法作为数据"；但"手写换来格式器穷尽匹配保证"这条代价要记 |
+| 容错 | `VERBATIM` 节点（item/member/statement 边界，字节精确、括号平衡），D3 从第一天就有；raw 模式只出 `not-parsed` 警告，expanded 模式是错误 | raw 保留重构 + 片段模式（岛式分片） | 目标一致（"语法没写完也能用"），机制不同：他们把未覆盖处**降为叶子**，我们圈岛 |
+| 预处理 | 独立 crate；raw/expanded 两输出；**对 `slang -E` 全语料对拍**（M2 门禁） | 预处理器（A/B 侧） | 我们用 verible/slang 当 oracle 的方向一致，他们已把它写成门禁 |
+| 格式化 | **单一风格**（lowRISC + PULP），Wadler Doc IR + `Align/Fill/Flat/Prefer/Trailing` + **后置对齐**（Cell/Table，gofmt tabwriter 口径，D4）；三个 knob（indent 2 / width 100 / max-pad 12，D7） | 布局意图声明化（TOML）+ Doc IR + column_align | 两种路线正面相撞：他们用"语料统计 + 一套好风格"，我们用"声明"；他们的语料论证方式可直接借来写我们的默认规则 |
+| 检查 | 74 条规则 / 4 组（correctness 4、suspicious 25、lowrisc 30、restriction 15），**每条声明读取层** tree/design/built；规则名与 verible 同名；waiver 是属性 `(* astli_allow = "…" *)` | linter 规则表 + 配置；注释式 suppress（Verilator 风格） | 他们用"属性"换来"未知规则可报错、waiver 跟节点走"；我们用注释换来"不侵入语法" |
+| 语义 | HIR（arena）+ 作用域/常量/类型/elaboration；**按需查询 + memo + in-progress 标记防环，明确不用 salsa**（S4） | analyzer 插件 + primitive/postpass | 同构：都拒绝固定 pass 顺序 |
+| 包/发现 | `astli.toml` + glob 分类（design/dev/feature/**header**）+ Bender 兼容 + PubGrub + lockfile | unit graph（file→file 实产边）+ include_dirs | 他们多一层"包/版本"，我们刻意不做（ADR-0019） |
+| LSP | 按文件 unit 缓存：key = 路径 + 构建 + **本次读到的每个文件文本与"文件存在"答案**；代际票据防旧快照覆盖 | 未落地（P3.4） | 他们的失效判据是"重读输入逐字比较"，不是 mtime、不是比例 |
+| 分发 | 单二进制 + 安装脚本 + WASM playground（浏览器跑 parse/fmt/check，偏移 UTF-16）+ PyPI 包 | pip 包 | 产品面差距最直观的一条 |
+
+#### 亮点（按对 tpc 的可迁移度）
+
+- 🔥 **透明性断言 = 输出前的自证**（`astli-fmt/src/transparency.rs`，D5）：`format()` 返回前检查三条
+  ——① 非空白 token 序列完全不变（含注释）；② 每条指令覆盖的还是同一批 token（没把内容并进指令行、
+  也没拆出去）；③ 每个 `define` 体逐字节不变（`` `" `` 让体内空白可观测，`\` 是体的换行）。
+  任一不成立就返回 `Refusal{offset, reason}`，**宁可拒绝也不交出会改变预处理语义的文本**。
+  落点：我们的渲染器已有字节 identity/双跑幂等，缺的正是"预处理语义不变"这一维——对 `verilog` 包
+  加"token 序列 + 指令覆盖"两条检查，代价小、判据硬。
+- 🔥 **后置对齐的完整规则集**（D4 + `align.rs`）：先断行、后对齐（gofmt tabwriter），规则标记
+  `Doc::Cell`（列号）与 `Doc::Table`（同组行），printer 记录落点、`align.rs` 补 pad；配套语义：
+  空行结束 run、注释行不结束；超宽的行**分裂 run**（两侧各自对齐，表不留洞）；尾注释永远是末列且
+  不参与宽度；**单 cell pad 上限 12**（`max-pad`）。落点：世界 B column_align 一直缺"run 的起止
+  判据 + pad 上限 + 分裂策略"，这三条可直接照抄语义。
+- 🔥 **五级 oracle 阶梯 + ratchet 门禁**：round-trip（字节精确）→ 幂等/透明（格式器）→ 预处理器对
+  `slang -E` → sv-tests 计分（无效测试必须被拒）→ `check-oracle.py` 逐行对 slang（93 条 check 结论
+  0 误报；42 条 slang 也报、51 条是其警告）。每条都写成只降不升的门禁（verbatim 比例、未声明名数
+  450/未知名 26,508）。落点：`eval_diag_baseline` 的下一级就是这种"逐条逐个对手"的对拍。
+- 🔥 **语料的工程化**：10 仓 pin commit + `MANIFEST` + **按内容去重**（约 1/5 文件是互为拷贝）+ 每仓
+  `check.txt` 快照（"真实设计上的修/退化成 diff 显现"）+ "cases are data"（每个 fixture 带一句
+  "为什么它存在"，快照 `.tree`/`.out` 并列，`UPDATE_EXPECT=1` 重写、**diff 即评审**）+ 测试按资源
+  分档（`corpus_*`/`network_*`/`verilator_*` + nextest profile）。落点：我们的 edge 语料与
+  differential 都能按这套"快照 + ratchet + profile"改写。
+- 💡 **规则的读取层声明**（S8）：每条规则声明 tree/design/built 三层之一，driver **只建到启用规则所需
+  的层**。落点：linter 规则字段 + analyzer 惰性成本模型（我们的 `check` 耗时结构正卡在这）。
+- 💡 **属性式 waiver**（S7）：`(* astli_allow = "rule, group" *)`，解析得来所以未知规则能报
+  `invalid-waiver`，且随节点被格式器搬动；"配置按路径给级别"兜住属性到不了的地方（`define`、vendor）。
+- 💡 **诊断码的单一目录**：每个阶段一个 `diagnostics.rs` 目录，lint 的码就是规则名；raw 模式
+  `not-parsed` 只警告、expanded 模式才是错误（D22）。与 Veryl `--explain`、sift `SIFT012` 同形。
+- 💡 **CI 输出面**（C12）：`--diag json` / `--diag gitlab`（Code Quality 报告），fingerprint =
+  路径+码+消息+**同码计数**、不含行号（FNV-1a，跨线程稳定序）。落点：我们 `--json` 图出口的邻居。
+- 💡 **性能只在整设计上量**：CodSpeed CPU 模拟（单线程计数，能抓每次多做的功）+ hyperfine 多核
+  （抓并行变化）；"单阶段小文件基准"被明确否决（M16）。落点：语义层性能门禁的口径。
+- 📌 **LSP 的失效判据**：unit 缓存 key 含"每个输入文件文本 + 文件存在性答案"，逐字比较（`mtime`
+  能省 40ms 但不再精确）；实测 OpenTitan 1953 unit：冷 637ms、单文件编辑 57ms、头文件（595 unit
+  引用）305ms，10 核 release。落点：`gap-incremental-parse` P3.4 的"值不值得再细"判据。
+- 📌 **单二进制 + WASM playground**：同一批 crate 供 CLI / LSP / 浏览器；explorer 把 tokens、
+  预处理文本、语法树、格式化结果、lint/check、elaboration 实例树并排显示。
+
+#### 明确不抄（含反证与触发条件）
+
+- 📌 **不从标准 BNF 生成节点种类**（D11）。反证：747 条生产式里 122 条是纯别名、80 条是
+  `*_identifier`，表达式文法"过不了这道翻译"；生成会留下约 660 个无人构造的节点并**摧毁格式器的
+  穷尽性检查**。与我们相关的一点是真实的代价：手写节点集让"逐节点穷尽写 token"成为编译期保证，我们
+  的通用遍历没有等价保证，只能靠测试/推导兜。触发复议：如果我们的 TOML 推导层能对"节点形状"给出
+  同等强度的穷尽性检查，这条代价就不成立。
+- 📌 **不抄"单一风格 + 三个 knob"**（D7）。他们的理由是编辑器与 CI 必须一致、每人一套 knob 更糟；
+  我们的路线是布局意图声明化 —— 两条不兼容。可借的不是结论而是**约束**：同一工程只能有一份权威布局
+  （我们已有单一真相纪律），声明式要防的正是"每文件一套风格"。
+- 📌 **不做包管理/依赖解析**（PubGrub + Bender + lockfile）：我们无 config 语义、无版本模型
+  （ADR-0019）。但 P4/P5 两条可直接落到 unit graph 的边规则：**header = 被任何文件含入的文件
+  （不论扩展名与分支）；unit = 无人含入的 unit 扩展文件**；`` `include `` 先在 include-dirs 找、
+  再按唯一路径后缀，**两个候选即错**。
+- 📌 **不做构建/仿真**（他们驱动 Verilator）：与我们"不做仿真/综合"的既有边界一致。
+
+#### 数字（口径可复核）
+
+0.17% token 是 verbatim（去重语料，`verbatim-report`）；格式规则覆盖语料 92.0% 的 token；
+规则 74 条 / 4 组；LSP 重建 1953 unit 冷 637ms、单文件 57ms、头文件 305ms（OpenTitan，10 核
+release，去掉 100ms debounce）；walk 13.7k 文件 80ms；check 对 slang 93 条 0 误报。
+
+#### 许可与引用边界
+
+`MIT OR Apache-2.0`：**机制/设计借鉴不需要声明**；**移植代码**需按许可附版权与许可文本
+（我们 `tests/e2e/samples/real/CREDITS.md` 管代码来源，`references.md` 管设计来源——两边都要记）。
+
+#### 未验证
+
+未构建、未运行其二进制（结论全部来自源码与 docs；Rust 1.98 本机可用，若要实测需先
+`cargo build --release -p astli-cli` 并 `scripts/fetch-corpus.sh` 拉语料）。
+
 ## 月度盘点（2026-12-08，窗口 2026-10-25 → 2026-12-08）
 
 > **口径**：追踪面 = 本文件索引内 59 个 GitHub 仓库（GraphQL 快照）；窗口内提交/发布走 REST；
@@ -2723,7 +2839,7 @@ HN：[C semantics 48 分](https://news.ycombinator.com/item?id=25395934) /
    `run·test`（交给 Verilator）/ `lsp`，加浏览器 WASM playground。README 的主张与我们几乎逐句重合：
    **"one preprocessor + one lossless CST power every stage"**、零配置发现（`astli.toml` 取代
    filelist）、"编辑器里看到的与 CI 失败的是同一份分析"。差异（各有取舍）：语法手写 Rowan 非数据、
-   单语言、无布局意图声明、依赖模型更重。
+   单语言、无布局意图声明、依赖模型更重。已做源码级深调研，见「astli 深调研」。
 2. **astral-sh/ty 1.0**（20.6k★，12-01 发布）——Python 类型检查器 + LSP，架构围绕 incrementality；
    诊断 `error[invalid-typed-dict-key]` + `help:` + Did-you-mean；用 Python typing conformance suite
    记 FP/FN（1.0 时 14/13，beta 时 224/405）。
