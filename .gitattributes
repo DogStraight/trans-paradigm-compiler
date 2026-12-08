@@ -9,5 +9,7 @@
 # 判据：全新检出上 `git status` 干净、`git ls-files --eol` 全为 `i/lf w/lf`、
 #       全量测试在 Windows 与 Linux 同绿。
 # 注：本文件只管行尾与文本归一（不含 diff 驱动 / linguist 之类配置）；二进制由
-#     `text=auto` 的内容探测排除，本仓当前无二进制资产。
+#     `text=auto` 的内容探测排除。唯一的入仓二进制是演示动图 `docs/assets/*.gif`
+#     （由 `scripts/demo/render.sh` 生成，可重录），显式标 binary 以免被当文本归一。
 * text=auto eol=lf
+*.gif binary

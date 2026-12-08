@@ -22,6 +22,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 > 未发布变更（下一版）。
 
 ### Added
+- **README 演示动图（`expand`，2026-12-09）**：`scripts/demo/{demo.tape,setup.sh,render.sh}` 录一条
+  10s 的 `tpc expand` 动图（`docs/assets/demo-expand.gif`，34KB）；画面只有 fixture 原文 + 命令 +
+  输出，与 README demo 块同一份文本（同一 fixture，已由 `check_readme_demo` 逐字校验）。
+  录制在远程 Arch 节点：vhs 2.0.0（单文件解压，无需装包）+ ffmpeg `palettegen`/`diff_mode=rectangle`
+  两段式后处理（照 astli 的 `scripts/demo/render.sh` 做法，真彩 gif 可压到几十 KB）。
+  `.gitattributes` 首次登记二进制资产（`*.gif binary`）。
 - **README demo 单块 + 生成式门禁（2026-12-09）**：demo 由"两段手抄 before/after + 一句过渡"
   改成一个代码块（输入 → `// ---- tpc expand type_ext.v ----` → 输出），并补三行映射表
   （输入构造 / 输出构造 / 为什么）。新增 `policy/check_readme_demo.py`：解析块内标记命令 →

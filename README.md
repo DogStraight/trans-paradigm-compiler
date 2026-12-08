@@ -16,6 +16,12 @@ expander, and language extensions — all described in TOML files, none
 hardcoded in the engine.** Language knowledge is *declared in full* where the
 problem is closed, and *attached as language-pack plugins* where it is open.
 
+![tpc expand on a typed-port group](docs/assets/demo-expand.gif)
+
+`tpc expand` on a typed-port group: the declaration disappears and plain
+Verilog comes out. The same run, verbatim, is the
+[demo block](#the-core-idea-three-zones) below.
+
 ## The core idea: three zones
 
 The pipeline is cut by one question — **how stable is the object being described?**
