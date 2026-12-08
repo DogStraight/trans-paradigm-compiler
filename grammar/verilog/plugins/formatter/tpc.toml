@@ -57,10 +57,10 @@ break_distance = 3
 # 结构边界映射（token/规则 → 结构类别）**不从本文件配置**——由各规则自身的
 # [RuleName.analyzer] scope = { kind = "..." } 声明，boundary.py 从语法规则推导。
 
-# 风格参数：indent_width 缩进空格数 / max_line_width 折行阈值
-# （可选，缺省 4 / 100）
+# 风格参数：**只声明 formatter 独有的折行阈值**（缺省 100）。
+# 缩进不在本段声明——单一来源是 [renderer].style 的 indent（见 base/_style.toml）：
+# format 与非 format 渲染必须同一个缩进事实（T4-D2 判据）。
 [formatter.style]
-indent_width = 4
 max_line_width = 100
 
 # 折行决策参数（Verible 惩罚模型参考）：

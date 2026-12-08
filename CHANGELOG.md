@@ -36,6 +36,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `pyright --project pyrightconfig.strict.json` → 全仓 **0 errors / 0 warnings**（改动文件单独跑同为 0）。
 
 ### Fixed
+- **formatter 风格声明是死配置（T4-D2 第一步，2026-12-08）**：`[formatter.style]` 声明
+  `indent_width`/`max_line_width`，但 `formatter/style.py` 按**表键** `formatter.style`
+  读取，而 `ConfigRegistry` 把内联表展平成 `formatter.style.<key>` ⇒ `KeyError` 落入
+  "未声明"分支、永远取代码默认 4/100；声明值与默认值恰好相同，故长期未被发现
+  （`test_style_loaded_from_config` 也只断言了默认值——"改前就绿"）。修法 = 按展平点键
+  读取 + 缩进单一来源改为 `renderer.style.indent`（删 `[formatter.style].indent_width`；
+  `max_inline` 与 `max_line_width` 经探针定性为不同真相，不合并）。**判据**：临时包
+  `indent=2` + `max_line_width=60` ⇒ format 缩进 2、按 60 折行；loader 换回 HEAD 版后
+  该测试 `assert 4 == 2` 变红（已复跑）。默认包声明值=默认值 ⇒ 用户可见面无变化。
+  **验证**：全量 `pytest tests` **4665 passed / 7 skipped**；A/B verilog CLI 产物 **0/144**；
+  `feature_sites compare` 无散点增长；`pyright` 改动文件 0 errors。
 - **布局 schema 两个全局表漏登记（2026-12-06，smoke 门禁自查）**：块 6 的
   `renderer/primitives/schema.py` 新增 `_SPECS` / `_VALIDATORS` 两张模块级表，未进
   `core/global_state.py` 登记表 ⇒ `tests/policy/test_global_state_coverage.py::test_no_unregistered_globals`

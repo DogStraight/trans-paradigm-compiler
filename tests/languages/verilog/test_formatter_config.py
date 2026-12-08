@@ -4,6 +4,10 @@
 build_engine 从 ConfigRegistry 读取，fallback 到代码内 DEFAULT_CATEGORIES。
 """
 
+import os
+import shutil
+from pathlib import Path
+
 import pytest
 
 pytestmark = pytest.mark.usefixtures("config_loaded")
@@ -90,11 +94,67 @@ def test_format_source_no_trailing_whitespace():
 
 
 def test_style_loaded_from_config():
-    """formatter.style（indent_width/max_line_width）从配置读取。"""
+    """缩进来自 renderer.style.indent（单一来源）；折行阈值来自 formatter.style。"""
+    from core.config_registry import ConfigRegistry
     from grammar.verilog.plugins.formatter.style import load_style
     style = load_style()
-    assert style["indent_width"] == 4
-    assert style["max_line_width"] == 100
+    assert style["indent_width"] == ConfigRegistry.get("renderer.style")["indent"]
+    assert style["max_line_width"] == ConfigRegistry.get("formatter.style.max_line_width")
+
+
+def test_style_single_source_drives_format(tmp_path):
+    """临时包：renderer indent=2 + 折行 60 ⇒ format 输出缩进 2、按 60 折行。
+
+    区分力：旧实现按 `formatter.style` 表键读取（实际被展平成点键）⇒ 永远取
+    代码默认 4/100，本测试红；缩进改前也只看 `formatter.style.indent_width`，
+    `renderer.style.indent` 不承重。
+    """
+    from core.config_registry import ConfigRegistry
+    from core.define import DEFAULT_RULES_DIR
+    from grammar.verilog.plugins.formatter import format_source
+    from grammar.verilog.plugins.formatter.style import load_style
+
+    repo = Path(__file__).resolve().parents[3]
+    pack = tmp_path / "verilog"
+    shutil.copytree(repo / "grammar" / "verilog", pack)
+    style_toml = pack / "base" / "_style.toml"
+    style_toml.write_text(
+        style_toml.read_text(encoding="utf-8").replace("indent = 4", "indent = 2"),
+        encoding="utf-8",
+    )
+    fmt_toml = pack / "plugins" / "formatter" / "tpc.toml"
+    fmt_toml.write_text(
+        fmt_toml.read_text(encoding="utf-8").replace(
+            "max_line_width = 100", "max_line_width = 60"
+        ),
+        encoding="utf-8",
+    )
+    src = (
+        "module m(input clk, input [7:0] a, output reg [7:0] q);\n"
+        "wire [7:0] sum;\n"
+        "assign sum = a + 8'h01 + 8'h02 + 8'h03 + 8'h04 + 8'h05 + 8'h06 + 8'h07 + 8'h08;\n"
+        "always @(posedge clk) begin\n"
+        "if (a[0]) begin\n"
+        "q <= sum;\n"
+        "end else begin\n"
+        "q <= 8'h00;\n"
+        "end\n"
+        "end\n"
+        "endmodule\n"
+    )
+    try:
+        out = format_source(src, str(pack))
+        style = load_style()
+        assert style["indent_width"] == 2
+        assert style["max_line_width"] == 60
+        q_line = next(ln for ln in out.splitlines() if "q <= sum;" in ln)
+        assert len(q_line) - len(q_line.lstrip()) == 6, out
+        assert max(len(ln) for ln in out.splitlines()) <= 60, out
+    finally:
+        ConfigRegistry.load_language(
+            DEFAULT_RULES_DIR,
+            plugins_dir=os.path.join(DEFAULT_RULES_DIR, "plugins"),
+        )
 
 
 def test_style_drives_indent_width(monkeypatch):
