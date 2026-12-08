@@ -57,6 +57,9 @@ _SPECS: dict[str, dict[str, Any]] = {
     "when": {"when": _DICT, "then": _EXPR, "else": _EXPR},
     "indent": {},
     "intent": {},
+    # 「确保一个空格」（行内装配期求值，见 primitives/line.py）：用于转义标识符
+    # 这类尾部已带终结空格的 token 之后，避免布局再补一个空格成双。
+    "space": {"space": _TRUTHY},
 }
 
 _INTENTS = ("compact", "wrap", "align", "anchor")
@@ -253,4 +256,5 @@ _VALIDATORS: dict[str, Callable[[dict, str], None]] = {
     "when": _v_when,
     "indent": _v_noop,
     "intent": _v_intent,
+    "space": _v_fields("space"),
 }

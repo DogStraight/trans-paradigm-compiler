@@ -238,8 +238,8 @@ def test_multi_comment_skipped():
 def test_multidecl_recombine_single_space():
     """最小复现（gap 档）：第二声明符落 `, ` 单分隔，不累积填充。"""
     out = _fmt("module m;\n    reg a, b;\n    reg ccc, ddd;\nendmodule\n")
-    assert "    reg   a, b;" in out
-    assert "    reg   ccc, ddd;" in out
+    assert "    reg a, b;" in out
+    assert "    reg ccc, ddd;" in out
     assert not _DRIFT_RE.search(out)
 
 
@@ -247,8 +247,8 @@ def test_multidecl_recombine_range_and_idempotent():
     """带位宽多声明：单分隔 + 名字全保留 + 幂等。"""
     src = "module m;\n    reg [7:0] a, b;\n    reg [7:0] cccc, dddd;\nendmodule\n"
     once = _fmt(src)
-    assert "    reg  [7:0] a, b;" in once
-    assert "    reg  [7:0] cccc, dddd;" in once
+    assert "    reg [7:0] a, b;" in once
+    assert "    reg [7:0] cccc, dddd;" in once
     assert not _DRIFT_RE.search(once)
     for name in ("a", "b", "cccc", "dddd"):
         assert re.search(rf"\b{name}\b", once), f"名字丢失: {name}"

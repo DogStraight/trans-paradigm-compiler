@@ -31,6 +31,7 @@ def _layouts(expr: dict) -> dict:
         ({"intent": "bogus"}, "intent"),
         ({"intent": "compact", "nest": "x"}, "nest"),
         ({"suffix_when": "x"}, "suffix_when"),
+        ({"space": "x"}, "space"),
         ({"when": "x"}, "when"),
         ({"line": [{"ref": 1}]}, r"line\[0\]"),
     ],

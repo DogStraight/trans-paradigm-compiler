@@ -61,7 +61,7 @@ class TestWrap:
 
     def test_port_lines_not_wrapped(self):
         """端口行（input/output/inout）不折。"""
-        long_port = "input  [31:0] mem_rdata_latched_noshuffle_and_more_signal_names_here,"
+        long_port = "input [31:0] mem_rdata_latched_noshuffle_and_more_signal_names_here,"
         src = f"module m (\n    {long_port}\n    input clk\n);\nendmodule\n"
         out = _fmt(src)
         assert long_port in out, "端口行不应折行"

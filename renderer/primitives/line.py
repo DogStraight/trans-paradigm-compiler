@@ -14,6 +14,7 @@ from ..doc import (
     LineBreak,
     Concat,
     Nest,
+    Align,
     group,
 )
 from .registry import register
@@ -114,6 +115,17 @@ def _append_element(
         _insert_ref_anchor(state, e, node)
 
 
+def _ends_with_space(doc: Doc) -> bool:
+    """Doc 末字符是否空白（Text/Concat/Nest/Align 递归；其余视为否）。"""
+    if isinstance(doc, Text):
+        return bool(doc.text) and doc.text[-1].isspace()
+    if isinstance(doc, Concat):
+        return bool(doc.docs) and _ends_with_space(doc.docs[-1])
+    if isinstance(doc, (Nest, Align)):
+        return _ends_with_space(doc.doc)
+    return False
+
+
 @register("line")
 def eval_line(expr: dict, node: Node, parent_layout: dict | None,
               renderer: Any) -> Doc | None:
@@ -131,6 +143,13 @@ def eval_line(expr: dict, node: Node, parent_layout: dict | None,
     for e in expr["line"]:
         if state.absorb_space and isinstance(e, str) and not e.strip():
             state.absorb_space = False
+            continue
+        # 「确保一个空格」元素（{ space = true }，TODO §3.2）：行内装配期判断，
+        # 前一个 Doc 已以空白收尾就不再加——转义标识符（\my$mod 后必须留终结
+        # 空格、由渲染器补）接端口括号/参数列表时不会出双空格。
+        if isinstance(e, dict) and e.get("space"):
+            if not (state.parts and _ends_with_space(state.parts[-1])):
+                state.parts.append(Text(" "))
             continue
         if isinstance(e, dict) and (
             e.get("soft") or e.get("break") or e.get("hard_break")

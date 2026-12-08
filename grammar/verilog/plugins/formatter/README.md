@@ -39,6 +39,19 @@ Verilog formatter：**文本行 pass 管线**，操作裸 `list[str]` + 行上�
 - 实际接入：wrap 带 `max_width` 拒绝、品类对齐带 `min_group_size` 拒绝、
   wrap_comments 升格 COMMENT 遍（均默认关闭或纯优化）。
 
+## Cell/Table 语义（2026-12-09，TODO §3.2）
+
+行内单元格的边界判据（对齐遍与端口遍共用同一套，不再「逐 artifact 打补丁」）：
+
+- **整列为空 ⇒ 不占位**：组内没有任何行填该列时，不出分隔空格（`assign` 与名字之间
+  不再出现 3 个空格：`assign a = …`）。
+- **name 列只在有 init 时补到最宽**：`assign a = …` / `assign long_name = …` 的 `=`
+  同列；无 init 的行不补，`;` 前不留尾随空格。
+- **实例端口只对齐 name 列**：`(` 同列，表达式是单元格内容、不填充
+  （`)` 前不再留 pad：`.clk_i  (clk_i)`）。
+- **空格用 `{ space = true }` 表达**（世界 A 原语）：转义标识符的终结空格之后不再
+  叠一个（`module \my$mod (`）。
+
 ## 带结构行（阶段 3）
 
 - 拆行 pass（inst_port/wrap）就地同步 contexts：拆出的每段派生复制源行 ctx，

@@ -95,14 +95,20 @@ token）；行终止注释必须终结所在行。
 
 ### 布局原语（renderer/primitives/，TOML 可声明）
 
-16 个注册原语：`text/ref/join/group/line/indent/opt/soft/break/hard_break/align/
-fill/line_suffix/intent/suffix_when/when`。注册机制：`@register(key)` 装饰器 → 全局调度表 →
+17 个注册原语：`text/ref/join/group/line/indent/opt/soft/break/hard_break/align/
+fill/line_suffix/intent/suffix_when/when/space`。注册机制：`@register(key)` 装饰器 → 全局调度表 →
 `eval_expr` 按 key 分派（`line` 数组元素由 `eval_line` 内联消费，不走分派）。
 
 **suffix_when 值条件后缀**（2026-08-28）：节点属性值满足条件（startswith）时
 追加后缀文本，条件不命中返回 None（line 原语跳过）。典型用途：转义标识符
 空白终止（IEEE A.9.3，`\\$_BUF_ (` 而非 `\\$_BUF_(`）。引擎零语言知识：
 条件与后缀都是布局 TOML 数据。
+
+**space 确保一个空格**（2026-12-09，TODO §3.2）：行元素 `{ space = true }` 在行内
+装配期判断——前一个 Doc 已以空白收尾则不加，否则补一个 `Text(" ")`。典型用途：
+转义标识符的终结空格（`suffix_when` 已补）之后接端口括号/参数列表（`module \my$mod (`），
+以及 `)` 与 `(` 之间（`module m #( … ) (`）。与 `suffix_when` 的分工：后者按属性值追加
+后缀、无条件；本原语只保证"恰好一个空格"，不引入语言知识。
 
 **when 属性分发布局**（2026-09-25）：同一节点名承载多形态时按属性值选支布局
 （`when = { attr, eq|ne|in|startswith|exists }` + `then`/`else` 两支，分支可省）。

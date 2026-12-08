@@ -53,12 +53,13 @@ kind = "module"
 line = [
     "module ",
     { ref = "module_name" },
+    { space = true },
     { opt = { group = [
-    " #(",
+    "#(",
     { ref = "params" },
-    { soft = true },
     ")",
 ] } },
+    { space = true },
     "(",
     { opt = { group = [
     { opt = { ref = "ports" } },
@@ -114,12 +115,13 @@ kind = "module"
 line = [
     "macromodule ",
     { ref = "module_name" },
+    { space = true },
     { opt = { group = [
-    " #(",
+    "#(",
     { ref = "params" },
-    { soft = true },
     ")",
 ] } },
+    { space = true },
     "(",
     { opt = { group = [
     { opt = { ref = "ports" } },

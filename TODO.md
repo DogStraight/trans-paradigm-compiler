@@ -31,10 +31,6 @@
 
 ## 三、2026-12 调研落地（四件，已锁定；不再加项）
 
-### 3.2 格式器 Cell/Table 语义（同档「三项落点」2）
-- [ ] 现状：`column_align`/`inst_port` 是线级正则改名，`.clk_i  (clk_i  )` 在 `)` 前补 pad、`assign   wds =` 只对齐关键字列、
-      `#( parameter … )` 与 `(` 粘连成 `)(`、`module bus_ctrl(` 丢空格。判据：四例对拍（astli 输出/无 pad）全绿 + `tests/languages/verilog` 不回归。
-
 ### 3.3 验证分层（同档「三项落点」3）
 - [ ] 现状：check 插件各自遍历重算上下文。做法：规则加 `layer`（tree/design/built），pipeline 按启用集合裁剪；generate 未决降 warning。
       判据：只开 L1 规则时 check 不 elaborate（调用计数=0）+ Maybe 分支降级单测 + `pytest tests/engine/linter tests/languages/verilog` 绿。

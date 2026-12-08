@@ -87,9 +87,9 @@ def test_align_aligned_columns():
         "    .pcpi_valid(pcpi_valid)",
     ]
     out = run_inst_port_align(lines, [])
-    # name 列宽 11（.pcpi_valid），expr 列宽 10（pcpi_valid）
-    assert out[0] == "    .clk       (clk       ),"
-    assert out[1] == "    .resetn    (resetn    ),"
+    # name 列宽 11（.pcpi_valid）；expr 是单元格内容不填充（TODO §3.2）
+    assert out[0] == "    .clk       (clk),"
+    assert out[1] == "    .resetn    (resetn),"
     assert out[2] == "    .pcpi_valid(pcpi_valid)"
 
 
@@ -193,8 +193,8 @@ def test_unclosed_port_aligned_with_parser():
     out = run_inst_port_align(list(UNCLOSED_PORT_LINES), [], parser=parser)
     # 跨行端口首行：name 列与 .RE/.WCLK 对齐（.WCLK 最长），expr 原样
     assert out[2] == "        .RADDR({pd(RADDR_10),"
-    # 单行端口全对齐（name + expr 两列）
-    assert out[1] == "        .RE   (pd(RE)              ),"
+    # 单行端口只对齐 name 列；expr 不填充（TODO §3.2）
+    assert out[1] == "        .RE   (pd(RE)),"
     assert out[5] == "        .WCLK (pd(WCLK) ^ NEG_CLK_W)"
     # 续行不变
     assert out[3] == "            pd(RADDR_9),"

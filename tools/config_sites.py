@@ -56,6 +56,7 @@ _VOCAB_DISPATCH = (
     "line_suffix",
     "intent",
     "suffix_when",
+    "space",  # 行元素：{ space = true } 确保一个空格（装配期判定，TODO §3.2）
 )
 _VOCAB_ELEMENT = (
     "soft",

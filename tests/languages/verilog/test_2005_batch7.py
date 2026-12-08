@@ -166,7 +166,7 @@ endmodule
     r = _run(src)
     assert r["success"], r.get("error", "")
     assert "(* abc9_flop, lib_whitebox = 1 *)" in r["output"]
-    assert "module m( input a, output y);" in r["output"]
+    assert "module m ( input a, output y);" in r["output"]
     assert r["idempotent"]
 
 
@@ -186,7 +186,7 @@ def test_module_attribute_no_attr_still_works():
     """无属性模块不受影响。"""
     r = _run("module m; endmodule\n")
     assert r["success"]
-    assert "module m();" in r["output"]
+    assert "module m ();" in r["output"]
 
 
 # ── 语句体宏独占一行（preprocessor/_expand.py）────────────────────────

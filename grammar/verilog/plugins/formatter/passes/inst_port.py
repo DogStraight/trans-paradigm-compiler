@@ -141,10 +141,11 @@ def _align_group(lines: list[str], group: list[int]) -> None:
     if len(rows) < 2:
         return
     max_name = max(len(r[1][1]) for r in rows)
-    max_expr = max(len(r[1][2]) for r in rows)
     max_indent = max(len(r[1][0]) for r in rows)
     for idx, (_, name, expr, term) in rows:
-        lines[idx] = " " * max_indent + name.ljust(max_name) + "(" + expr.ljust(max_expr) + ")" + term
+        # Cell 语义（TODO §3.2）：只对齐名字列——`(` 同列；表达式是单元格内容，
+        # 不填充（旧实现 `expr.ljust` 把空格留在 `)` 前：`.clk_i  (clk_i  )`）。
+        lines[idx] = " " * max_indent + name.ljust(max_name) + "(" + expr + ")" + term
 
 
 def _is_comment_line(line: str) -> bool:
@@ -422,7 +423,6 @@ def _align_group_ast(lines: list[str], group: list[int], spans: dict[int, tuple[
     if len(rows) < 2:
         return
     max_name = max(len(r[1][1]) for r in rows)
-    max_expr = max(len(r[1][2]) for r in rows)
     max_indent = max(len(r[1][0]) for r in rows)
     for idx, (_, name, expr, term), unclosed in rows:
         if unclosed:
@@ -438,11 +438,12 @@ def _align_group_ast(lines: list[str], group: list[int], spans: dict[int, tuple[
                 + expr_raw
             )
         else:
+            # Cell 语义同 _align_group：表达式列不填充（`)` 前不留 pad）。
             lines[idx] = (
                 " " * max_indent
                 + name.ljust(max_name)
                 + "("
-                + expr.ljust(max_expr)
+                + expr
                 + ")"
                 + term
             )

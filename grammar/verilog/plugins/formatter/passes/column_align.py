@@ -474,7 +474,11 @@ def _join_column(j: int, val: str, widths: list[int], pad_columns: bool) -> str:
             # 非空列防御性保留（正常提取下恒空）。
             return val + " " if val else ""
         w = widths[j] if j < len(widths) else 0
-        return val + " " * (w - len(val) + 1) if val else " " * (w + 1)
+        if not val:
+            # Cell 语义（TODO §3.2）：整列为空（组内无人填）⇒ 不占位、不出分隔
+            # 空格；有人的列才补 pad（`assign` 与名字间不再出现 3 个空格）。
+            return "" if w == 0 else " " * (w + 1)
+        return val + " " * (w - len(val) + 1)
     if j == 4:
         return val
     return " " + val if val else ""
@@ -486,6 +490,13 @@ def _join_semantic(cols: list[str], widths: list[int], pad_columns: bool = True)
     body = cols[1:7] if len(cols) >= 8 else cols[1:]
     parts = [cols[0]]
     for j, val in enumerate(body, start=1):
+        if j == 4 and pad_columns and cols[6]:
+            # name 单元格后接 init（`= …`）：名字列补到组内最宽 ⇒ `=` 同列
+            # （`assign a = …` / `assign long_name = …`）。无 init 的行不补，
+            # 免得 `;` 前留尾随空格。
+            w = widths[4] if 4 < len(widths) else len(val)
+            parts.append(val.ljust(w))
+            continue
         parts.append(_join_column(j, val, widths, pad_columns))
     if term:
         parts.append(term)

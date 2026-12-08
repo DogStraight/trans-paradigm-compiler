@@ -22,6 +22,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 > 未发布变更（下一版）。
 
 ### Added
+- **格式器 Cell/Table 语义（TODO §3.2，2026-12-09）**：行级 pass 的三处"单元格边界"判据
+  收口——整列为空不再占位（`assign` 与名字间 3 个空格消失）、name 列只在有 init 时补到最宽
+  （`assign` 连续组的 `=` 同列）、实例端口只对齐 name 列（表达式不填充，`)` 前不再留 pad）。
+  世界 A 侧新增 `{ space = true }` 原语（`renderer/primitives/line.py` + schema 校验 +
+  `tools/config_sites.py` 词表）用于转义标识符终结空格之后的"确保一个空格"，module 头改为
+  `module m (`、参数表 `)` 与端口 `(` 不再粘连。判据 `tests/languages/verilog/test_formatter_cells.py`
+  （改前 4 failed → 改后 5 passed，含转义标识符用例）；`tests/languages/verilog` 409 passed；
+  `tests/engine/renderer/test_layout_schema.py` 新增 `{space}` 类型 fail-fast 用例。
 - **超出范围的 SV 构造点名诊断（TODO §3.1，2026-12-09）**：`logic`/`always_ff`/`always_comb`/
   `always_latch` 这类 IEEE 1800 构造在 1364-2005 包里落成普通 `id`，原先只报泛化
   `phase-unrecognized`（"unrecognized statement"）。现在语言包在 `token.toml` 的

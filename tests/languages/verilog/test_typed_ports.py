@@ -74,7 +74,7 @@ def test_param_referenced_range_expands_literal():
     assert r["success"], r.get("error", "")
     out = r["output"]
     # BinaryOp 渲染器在运算符两侧加空格（引擎约定，与普通端口渲染一致）
-    assert "input   [DATA_WIDTH - 1:0] spi_io_mosi" in out
+    assert "input  [DATA_WIDTH - 1:0] spi_io_mosi" in out
 
 
 INVERT_SRC = """module top(
@@ -125,7 +125,7 @@ def test_nested_type_carries_range():
     r = _run(src=NESTED_SRC)
     assert r["success"], r.get("error", "")
     out = r["output"]
-    assert "input   [7:0] w_io_inner_mosi" in out
+    assert "input  [7:0] w_io_inner_mosi" in out
     assert "w_io_inner_clk" in out
     assert "w_io_inner_cs" in out
     assert "type wrap" not in out
@@ -153,7 +153,7 @@ def test_wrapper_module_ports_keep_range():
     r = _run(src=WRAPPER_SRC)
     assert r["success"], r.get("error", "")
     main = r["output"]
-    assert "output  [7:0] spi_io_mosi" in main
+    assert "output [7:0] spi_io_mosi" in main
     extra = dict(r.get("extra_outputs", []))
     assert "spi_master" in extra
     assert "output [7:0] mosi" in extra["spi_master"]

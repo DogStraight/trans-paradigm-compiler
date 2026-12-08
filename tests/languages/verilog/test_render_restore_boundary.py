@@ -134,7 +134,7 @@ def test_port_close_on_own_line_when_list_breaks() -> None:
 def test_short_port_list_stays_inline() -> None:
     """短端口表仍是单行（三态不把普通组拖成多行）。"""
     out = _run("module m #(parameter P = 0)(a, b);\nendmodule\n", False)
-    assert out.split("\n")[0] == "module m #( parameter P = 0 )( a, b);", out
+    assert out.split("\n")[0] == "module m #( parameter P = 0) ( a, b);", out
 
 
 # ── ③ 列表项间条件块的位置（marker 上浮为 Comment 迭代项） ──
