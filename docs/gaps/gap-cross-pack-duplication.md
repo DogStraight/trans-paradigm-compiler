@@ -53,6 +53,12 @@
   `style_check.max_line_width`，后者的注释自认"改一处须同步"）。方向 = 单一宽度源
   （formatter 与 ST003 共读一处）或至少加一致性门禁；判据 = 临时包宽度 60 时
   format 折行与 ST003 阈值同为 60。
+- **同类第二例（2026-12-08 清点，未修）**：`[formatter.wrap]` 也是死配置——
+  `passes/wrap.py::_load_wrap_config` 按父表键读 `ConfigRegistry.get("formatter.wrap")`
+  （内联表被展平成 `formatter.wrap.over_column_penalty` / `formatter.wrap.break_penalties.*`）
+  ⇒ `KeyError` 落入默认值，声明的惩罚表/超列惩罚从未生效（值恰好等于代码默认，故不可见）。
+  判据：临时包 `over_column_penalty=999` / `break_penalties.comma=7` ⇒
+  `_load_wrap_config()` 返回 999/7（当前返回 10/1）。修法同 `formatter.style`（逐点键读取）。
 
 ### D3. 整型常量表达式求值
 - 引擎：`preprocessor/condition.py` 声明驱动（算子/优先级/字面量由 `[condition]` 给），目前只接 C 的 `#if`。
@@ -142,6 +148,9 @@
   退化为保真问题，非未包含）——待二档择一修正，本档不复制结论。
 - 已同步（2026-11-27，只落目标档）：T3 台账事项（#3 peek/typed_ports、#13 units 表述）已写入
   `gap-engine-abstraction-audit.md`；本档不再复述修正文本。
+- 2026-12-08 清点发现的文档漂移（下次动该档时重录，不在此复制数字）：T3 #13 的
+  `uses` 计数（写 C 7 / V 14）已过期（现 C 10 / V 16）；`gap-language-penetration.md`
+  的快照（硬 11 / 弱 68）与最新 `lang_penetration` 输出（硬 13 / 弱 74）不一致。
 
 ## 关联条目
 
