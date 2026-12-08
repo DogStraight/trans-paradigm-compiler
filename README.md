@@ -18,11 +18,9 @@ problem is closed, and *attached as language-pack plugins* where it is open.
 
 ![tpc expand on a typed-port group](docs/assets/demo-expand.gif)
 
-`tpc expand` on a typed-port group: the declaration disappears and plain
-Verilog comes out. The recording writes the result to a file so both sides stay on
-screen; the [demo block](#the-core-idea-three-zones) below is the same expansion,
-verbatim. Recorded from [docs/demo/type_ext.v](./docs/demo/type_ext.v) by
-[`scripts/demo/render.sh`](./scripts/demo/render.sh) (vhs + tmux, ~14s).
+`tpc expand` on a typed-port group: the declaration is consumed and plain Verilog
+comes out — input and result side by side. The
+[demo block](#the-core-idea-three-zones) below is that expansion, verbatim.
 
 ## The core idea: three zones
 
