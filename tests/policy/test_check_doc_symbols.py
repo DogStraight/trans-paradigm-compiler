@@ -56,7 +56,7 @@ class C:
 
 
 def _tree(tmp_path: Path, index_body: str, mod_src: str = _MOD_SRC) -> Path:
-    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs").mkdir(parents=True)
     (tmp_path / "pkg").mkdir()
     (tmp_path / _INDEX).write_text(index_body, encoding="utf-8")
     (tmp_path / "pkg" / "mod.py").write_text(mod_src, encoding="utf-8")
@@ -75,6 +75,14 @@ def test_symbols_resolve(tmp_path: Path):
         "- `pkg/mod.py`（无 :: 的路径引用不参与）\n"
     )
     assert cs.collect(_tree(tmp_path, body)) == []
+
+
+def test_code_spans_survive_rst_double_backticks(tmp_path: Path):
+    """RST 双反引号（`` `NAME ``）不得让同行的真实锚点漏检。"""
+    body = "- `` `NAME `` 与 `pkg/mod.py::fn_a`\n"
+    assert cs.collect(_tree(tmp_path / "ok", body)) == []
+    body_bad = "- `` `NAME `` 与 `pkg/mod.py::nope`\n"
+    assert len(cs.collect(_tree(tmp_path / "bad", body_bad))) == 1
 
 
 def test_missing_symbol_reported(tmp_path: Path):

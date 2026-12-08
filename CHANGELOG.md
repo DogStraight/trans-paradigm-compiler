@@ -27,7 +27,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `self.x` 实例属性、斜杠/花括号并列），接入 CI 与 `ci_rehearsal`。首跑发现 **7 处失效锚点**
   （`GrammarRule._check_pos_ref`、`Lexer._match_macro_at`、`ConfigRegistry._tier_*` 等
   写错层级/实例属性），已逐条修正。判据：失效符号必红（`tests/policy/test_check_doc_symbols.py`，
-  把符号检查变异为空转后 2 failed）；改前 7 处 → 改后 PASS。
+  把符号检查变异为空转后 2 failed）；改前 7 处 → 改后 PASS。并修正首版的一个漏检：
+  `line.split("\`")[1::2]` 在 RST 双反引号（`` `NAME ``）行上会奇偶错位、漏掉后续锚点——
+  改成按反引号 run 解析的 `_iter_code_spans`（`test_code_spans_survive_rst_double_backticks`）。
 - **声明-消费对称门禁（2026-12-08）**：`tests/policy/test_config_declaration_consumers.py`
   对每个内置包断言"代码读取的字面量键不得是被展平父表"（未声明但存在 `K.*` 子键 ⇒
   必然 KeyError）。`formatter.wrap` 改前红、改后绿。**本轮验证**：全量 `pytest tests`

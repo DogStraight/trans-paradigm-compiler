@@ -149,11 +149,43 @@ def _check_ref(
     return None
 
 
+def _iter_code_spans(line: str):
+    """按 Markdown 代码段规则产出反引号内容（**支持 RST 双反引号** `` `NAME ``）。
+
+    不能用 `line.split("`")[1::2]`：行内出现 `` `NAME `` 或不同长度的反引号 run 时，
+    奇偶会错位、后续真实锚点整段漏检（`MODEL_INDEX` 的宏展开行就是这种形态）。
+    """
+    i, n = 0, len(line)
+    while i < n:
+        if line[i] != "`":
+            i += 1
+            continue
+        ticks = 1
+        while i + ticks < n and line[i + ticks] == "`":
+            ticks += 1
+        start = i + ticks
+        j = start
+        while j < n:
+            if line[j] == "`":
+                close = 1
+                while j + close < n and line[j + close] == "`":
+                    close += 1
+                if close == ticks:
+                    yield line[start:j]
+                    i = j + close
+                    break
+                j += close
+            else:
+                j += 1
+        else:
+            break  # 未闭合：本行剩余内容不是代码段
+
+
 def _iter_refs(text: str):
-    """逐行产出反引号代码段里的 `::` 引用（带行号）。"""
+    """逐行产出代码段里的 `::` 引用（带行号）。"""
     for line_no, line in enumerate(text.splitlines(), 1):
-        for i, span in enumerate(line.split("`")):
-            if i % 2 == 1 and "::" in span:
+        for span in _iter_code_spans(line):
+            if "::" in span:
                 yield line_no, span.strip()
 
 
