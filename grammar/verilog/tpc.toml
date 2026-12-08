@@ -21,6 +21,7 @@ uses = [
     "unit_graph.edges.v2",
     # 语句发现形态声明（`base/_discovery.toml`，ADR-0025）：属性对/容器延续/子句分隔符
     "discovery.shape.v1",
+    "diagnostics.hints.v1",
     "transform.slots.v1",
 ]
 
@@ -30,6 +31,11 @@ lexer_base = { file = "base/_lexer.toml", required = true }
 token_lang = { file = "token.toml", required = false }
 bracket_map = { file = "base/_token.toml", section = "bracket", required = false }
 number = { file = "base/_number.toml", section = "number", required = false }
+
+[diagnostics]
+# 超出本包范围的构造提示表（token 文本 → 提示），linter 命中首个显著 token 时给
+# 点名诊断 unsupported-sv-construct（语言数据在 token.toml，引擎只查表）。
+unsupported_sv = { file = "token.toml", section = "unsupported_sv", required = false }
 
 [parser]
 operator_defs = { file = "base/_symbol_level.toml", section = "operator", required = true }

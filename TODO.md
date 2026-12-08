@@ -21,9 +21,24 @@
       端口表/具名端口/声明符表/case 项/真实语料无丢注释）。判据：判据改为**迭代 token 跨度**（跨度内 →
       归跨度内部消费方）后该形态归位，且上述 6 处门禁全绿。
 
+
 ## 二、策略层（不进本档）
 
 > 触发式 / 长期规划项**不占待办队列**：结论（不做/暂缓/另立）、为什么现在不做、触发条件统一在
 > `docs/decisions/` 的**策略型 ADR**（2026-10-17 定：长期项不列待办）。触发出现时按体量取回本档或
 > `ROADMAP.md`；实现后删该 ADR 对应行（表空即删该 ADR）。
 
+
+## 三、2026-12 调研落地（四件，已锁定；不再加项）
+
+### 3.2 格式器 Cell/Table 语义（同档「三项落点」2）
+- [ ] 现状：`column_align`/`inst_port` 是线级正则改名，`.clk_i  (clk_i  )` 在 `)` 前补 pad、`assign   wds =` 只对齐关键字列、
+      `#( parameter … )` 与 `(` 粘连成 `)(`、`module bus_ctrl(` 丢空格。判据：四例对拍（astli 输出/无 pad）全绿 + `tests/languages/verilog` 不回归。
+
+### 3.3 验证分层（同档「三项落点」3）
+- [ ] 现状：check 插件各自遍历重算上下文。做法：规则加 `layer`（tree/design/built），pipeline 按启用集合裁剪；generate 未决降 warning。
+      判据：只开 L1 规则时 check 不 elaborate（调用计数=0）+ Maybe 分支降级单测 + `pytest tests/engine/linter tests/languages/verilog` 绿。
+
+### 3.4 模型协作面（同档「工作流面」三处）
+- [ ] 现状：有流程技能、无「tpc 怎么用」技能；PROGRESS 无固定接手顺序；注释纪律缺一句。
+      判据：`skills/tpc/SKILL.md` 与 `--help` 一致（脚本比对）、PROGRESS 顶部 5 行 resume、`policy/coding-style.md` 增一句；门禁 = check_doc_refs + 行数预算。

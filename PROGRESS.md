@@ -37,16 +37,17 @@ indent/line_width 单一源）、D9 ✅；其余 D3/D5–D8/D10 → 0.1.6）。
 
 ## 下一轮入口（每轮替换，不追加）
 
-- **意图**：D2 已收口（两处死配置 + indent/line_width 单一源 `renderer.style`；
-  类门禁 `test_config_declaration_consumers`）；知识层失真已收口（`MODEL_INDEX` 符号
-  门禁 + 7 处失效锚点 + 快照同步）。下一轮：**D5b**（ifdef 生产不可达）或工程短板
-  P1（门禁自证：扫描面下限 + per-mutation timeout + 干净快照）。
+- **意图**：2026-12 调研四件已锁定（`TODO.md` §三）；**3.1 已收口**（SV 构造点名诊断
+  `unsupported-sv-construct` + `diagnostics.hints` 能力面）。下一轮：**3.2 格式器 Cell/Table
+  语义**（四例对拍：`) (` 粘连、命名连接 `)` 前 pad、`assign` 只对齐关键字列、header 丢空格），
+  其后 3.3 验证分层、3.4 模型协作面。
 - **待验证假设**：类门禁只覆盖**字面量键**（f-string/变量拼接的动态键不在静态面，
   由运行时路径兜底）；`max_inline`（Doc IR 预算）与 `line_width`（硬折行）是不同真相，
   不合并（已落地为 `renderer.style` 的两个独立键）。块 4 热缓存上限 POC 已验证
   （生产化仍缺失效键/只读 AST 契约/编辑路径）；atom 候选索引 R2 留 0.1.6；全量
   packrat/失败记忆化经评审否掉。
 - **台账**：0.1.4 已发布；0.1.5 块 1/3/6/10 ✅、块 2 主体 ✅（L1 拆出）；A 类 4 项 ✅；
+  调研四件 3.1 ✅、3.2/3.3/3.4 待开工；
   T4-D9 ✅、D2 ✅；声明-消费脱节 ✅（字面量面）、知识层 ✅（MODEL_INDEX）；
   块 4/5/7/8/9 待开工。
 

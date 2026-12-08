@@ -17,7 +17,10 @@
    不判断硬件正确性——前端/规范执行工具，非正确性证明器。
 4. **无 SystemVerilog**（backlog）：包目标 Verilog-2005；SV 构造（interface/class/
    always_ff/assertion/package/UVM）不在当前范围。加 SV = **core + plugin 增量**
-   路线项（ROADMAP），非引擎改动。
+   路线项（ROADMAP），非引擎改动。已声明的四种构造（`logic`/`always_ff`/
+   `always_comb`/`always_latch`）命中时给 `unsupported-sv-construct` 点名诊断
+   （`token.toml` 的 `[unsupported_sv]` 表，能力面 `diagnostics.hints.v1`）；表外的
+   SV 构造仍是泛化 `phase-unrecognized`。
 5. **Verilog-2005 标准面已齐；可综合核心 vs 仿真/库插件**（接受 + 余量跟踪）：主包
    覆盖可综合子集；仿真/库语法在 `plugins/syntax/`（gates 26/UDP/specify（含
    defparam）/configs/nettypes/attributes + sim（initial/fork/过程 assign 等））。

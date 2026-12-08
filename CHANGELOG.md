@@ -22,6 +22,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 > 未发布变更（下一版）。
 
 ### Added
+- **超出范围的 SV 构造点名诊断（TODO §3.1，2026-12-09）**：`logic`/`always_ff`/`always_comb`/
+  `always_latch` 这类 IEEE 1800 构造在 1364-2005 包里落成普通 `id`，原先只报泛化
+  `phase-unrecognized`（"unrecognized statement"）。现在语言包在 `token.toml` 的
+  `[unsupported_sv]` 声明"token → 提示"（包清单 `[diagnostics] unsupported_sv` 挂载，
+  能力面 `diagnostics.hints.v1`），linter 命中首个显著 token 时改报
+  `unsupported-sv-construct`，文案含"属哪条标准 + 2005 等价写法"。判据
+  `tests/engine/linter/test_unsupported_sv.py`（改前 3 failed → 改后 5 passed；对照组两组仍
+  `phase-unrecognized`）；`eval_lint_accuracy` 33/33、FP 0；`tests/engine/linter` 230 passed；
+  `tests/languages/verilog` 405 passed。
 - **MODEL_INDEX 符号锚点门禁（知识层失真收口，2026-12-08）**：新增
   `policy/check_doc_symbols.py`（AST 验 `path::symbol`，不 import；支持 `Class.method`、
   `self.x` 实例属性、斜杠/花括号并列），接入 CI 与 `ci_rehearsal`。首跑发现 **7 处失效锚点**

@@ -40,6 +40,7 @@ from .checker import CheckerRegistry
 from .checkers.boundary import BoundaryChecker
 from .checkers.macro_hygiene import MacroHygieneChecker
 from .checkers.macro_token import MacroTokenChecker
+from .hints import load_token_hints
 from .macro_syntax import macro_syntax_diagnostics
 from .checkers.statement import StatementChecker
 from .checkers.expression import ExpressionChecker
@@ -197,6 +198,8 @@ class LinterScanner:
         self.lexer = Lexer(rules_dir=rules_dir, ext_dirs=ext_list)
 
         self._macro_prefix, _ = _load_config(rules_dir)
+        # 语言包声明的「超出本包范围构造」提示表（token 文本 → 提示）；未声明 ⇒ {}。
+        self._token_hints = load_token_hints(rules_dir)
 
         # ── 动态收集 block 起止符 ─────────────────
         _openers, _closers, self._block_pairs = self._build_block_delimiters(rules)
@@ -418,6 +421,23 @@ class LinterScanner:
         # 未识别语句位点（结构层只给中立记录，linter 转诊断）
         if self.enable_phase2:
             for site in self._discovery.unrecognized_sites():
+                token = tokens[site.start]
+                hint = self._token_hints.get(token.content)
+                if hint:
+                    # 语言包声明过的「超出范围构造」：点名换码，不再泛化
+                    # （语言数据在 grammar，引擎只查表）。
+                    errors.append(
+                        LintDiagnostic(
+                            range=token_span(token),
+                            message=(
+                                f"`{token.content}` 是 SystemVerilog 构造，"
+                                f"超出本包范围（IEEE 1364-2005）：{hint}"
+                            ),
+                            severity=1,
+                            code="unsupported-sv-construct",
+                        )
+                    )
+                    continue
                 errors.append(
                     LintDiagnostic(
                         range=token_span(tokens[site.start]),

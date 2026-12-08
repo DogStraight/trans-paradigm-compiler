@@ -49,6 +49,7 @@ CAPABILITIES: dict[str, str] = {
     "unit_graph.edges": "2",        # [[unit_graph.edges]] kind+from（声明面语义变更：kind 归语言包）
     "discovery.shape": "1",         # [discovery] 语句发现形态（容器/延续/属性对/子句分隔符）
     "checks.rules": "1",            # rules/*.toml 声明式检查规则表
+    "diagnostics.hints": "1",       # [diagnostics] token 文本 → 提示表（超出范围的构造，linter 查表换码）
     "capability.elaborator": "1",   # [capabilities] elaborator 入口
     "capability.formatter": "1",    # [capabilities] formatter 入口
     "capability.macro_policy": "1",  # [capabilities] macro_policy 入口
@@ -69,6 +70,7 @@ SECTION_CAPABILITY: dict[str, str] = {
     "structure": "structure.protocol",
     "unit_graph": "unit_graph.edges",
     "discovery": "discovery.shape",
+    "diagnostics": "diagnostics.hints",
 }
 # 行政段：语言包自述 / CLI 装配 / 组件依赖，不是引擎契约面（不产生能力依赖）
 # `requires`：组件依赖元数据（`core/plugin_loader._resolve_dependencies` 拓扑排序用），

@@ -107,3 +107,16 @@ time = "time"
 realtime = "realtime"
 finish = "finish"
 stop = "stop"
+
+# ============================================================================
+# 超出本包范围的 SystemVerilog 构造（本包 = IEEE 1364-2005）
+# ============================================================================
+# 这些名字在 1364-2005 里是合法标识符，词法上落成 id；出现时 linter 给点名诊断
+# （code unsupported-sv-construct）而不是泛化的 "unrecognized statement"。
+# 只收**歧义小**的构造：可能被当普通信号名的（int/bit/var）不收，避免误报。
+[unsupported_sv]
+logic = "IEEE 1800 §6.11 的 4 态类型；2005 用 reg（过程赋值目标）或 wire（连续驱动）"
+always_ff = "IEEE 1800 §9.2.2.4；2005 用 always @(posedge clk …) 配非阻塞赋值"
+always_comb = "IEEE 1800 §9.2.2.2；2005 用 always @(*) 配阻塞赋值"
+always_latch = "IEEE 1800 §9.2.2.3；2005 用 always @(*) 并保证分支完整"
+
