@@ -134,7 +134,7 @@
 |---|---|
 | 吞异常（`except Exception: pass`） | `policy/check_exception_hygiene.py`：宽异常必须写理由、禁裸 `except:` |
 | 门禁量具死了仍报绿 | `INV-RATCHET-NOT-VANISH`（`tools/_ratchet.py`，四处接入） |
-| 门禁被改弱/变异失效 | `tools/check_gate_efficacy.py`（126 条变异，每条要能红） |
+| 门禁被改弱/变异失效 | `tools/check_gate_efficacy.py`（127 条变异，每条要能红） |
 | 平台/编码假设 | `tools/check_platform_encoding.py`（E1–E4）+ `tests/policy/test_eol_normalized.py` |
 | 语言知识写进引擎 | `policy/check_hardcode.py` R1–R6 + `tools/lang_penetration.py` |
 | 重复实现 / 结构欠账 | `tools/structural_score.py` + `tools/feature_sites.py`（新增即红） |
