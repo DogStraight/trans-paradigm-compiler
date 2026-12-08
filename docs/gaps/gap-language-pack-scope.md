@@ -126,7 +126,7 @@ render → 与源比对，七条：
 | 2 | `for (;;)` → `for (; ; )` | 三段用字面 `"; "` 拼以保 `for (int i = 0; …)` 的空格；空段多出空格，合法 C |
 | 3 | 注释落在**括号内首元素前**时被提到括号外 | `_lift_gap_comments` 项间窗口上界用"迭代末行"；**收紧窗口已验证不可行**（上界改迭代首行后 6 处门禁变红）。要修需把归属判据改为**迭代 token 跨度** |
 | 4 | 注释项前多一个行尾空格 | 列表折叠后注释项独占行，父布局的分隔空格留在行尾；纯空白差异（输出合法、幂等） |
-| 5 | `#include` **未真实包含**（`expand_macros` 默认 false 时管线报 `parse truncated`；默认口径由 A2 ① 统一后指令被消费但**内容未进流**） | A1 已把 `#`/`##` 声明为符号/算子 ⇒ **不再有** `Unexpected token: #`；真实实现（`path_forms` 接线 + 内容进流 + 缺文件/循环给诊断）归 **A2 ②**，两路径口径统一归 **A2 ③**。复现：`run_pipeline_on_source("#include <stdio.h>\n", rules_dir="grammar/c")`；口径注见 `gap-c-preprocessor-scope.md` ⑭ |
+| 5 | `#include` 内容**已进流**；渲染期剪枝不完整 ⇒ 输出整文件原文（**保真问题，非未包含**） | 2026-11-27 实测内容在流里；真实实现（`path_forms` 接线 + 缺文件/循环诊断）A2 ② 已交付，两路径口径统一 A2 ③。复现：`run_pipeline_on_source("#include <stdio.h>\n", rules_dir="grammar/c")`；口径注见 `gap-c-preprocessor-scope.md` ⑭ |
 | 6 | 分隔符后**行尾**注释跨折行落位漂移（首遍 `first, /* c */` + 换行 + `second;`，次遍 `first,` + 换行 + `second /* c */;`，第三遍起收敛 ⇒ **判据 4 不幂等**） | `_attach_line_end` 把行尾注释挂 `context.current_node`，分隔符后被吞时挂的是**列表容器**、容器 `trailing` 槽渲染在容器末尾。**2026-09-28 定案：不修渲染**（否决"锚点感知 LineSuffix"与"挂刚结束的项节点"），**归入原始路径（raw）还原**（先例 = 宏 `MacroCall._macro_source_text`）。注释从不丢失，症状只是"位置漂移 + 一遍不幂等"；最小复现见 `tests/fuzz/README.md` |
 | 7 | 类型名里的指针星号与类型词之间不留空格（`sizeof(char *)` → `sizeof(char*)`、`(char *)q` → `(char*)q`） | 纯排版差异（token 序列不变、语义不变，判据 7 照过）；要改成 `char *` 需同时动两处布局并**重录**三份样本比值，故记为已知偏差 |
 | 11 | 初始化列表**尾逗号后的注释**落到列表外：`int a[] = {1, 2, /* c */ }` → `int a[] = {1, 2,} /* c */;`（注释**单份、幂等、产物合法**，只是位置从 `}` 前移到 `}` 后） | 闭括号前没有后续元素可挂行内锚 ⇒ 按"闭括号前注释挂当前节点 `trailing`"渲染（`parser/_production.py::collect_following_comments`），容器 `trailing` 槽渲染在容器末尾（与 #6 同一落点机制）。修法需容器内"尾注释"槽位（`}` 前落地），属引擎注释模型扩展；当前以"不丢、不重、幂等"优先，位置漂移登记在案。 |

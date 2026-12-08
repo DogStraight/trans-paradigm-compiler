@@ -1,12 +1,12 @@
 """Gate boundary: invariant anchors vs doc anchors must stay disjoint.
 
-Why: `policy/check_invariants.py` and `policy/check_doc_refs.py` both answer
-"a declared reference must resolve". They are NOT duplicates -- different
-grammar and granularity:
+Why: three gates answer "a declared reference must resolve". They are NOT
+duplicates -- different grammar, granularity, and single source:
   - doc gate (D1-D4): file-level existence, sources are .md / code Doc: heads
+  - symbol gate: MODEL_INDEX `path::symbol` (AST, no import)
   - invariants gate: symbol-level (rule id / test func / mutation index),
     source is docs/invariants.toml only
-This file locks the boundary so the two never silently grow into each other
+This file locks the boundaries so they never silently grow into each other
 (that would be the "dual implementation" failure mode).
 Doc: docs/invariants.toml
 """
@@ -43,6 +43,12 @@ def test_invariants_gate_rejects_doc_granularity() -> None:
     err = inv.resolve_anchor(ROOT, "docs/decisions/README.md#Impl")
     assert err is not None
     assert "锚点类型" in err
+
+
+def test_symbol_gate_owns_model_index_only() -> None:
+    """Symbol gate's single source is MODEL_INDEX (not invariants.toml)."""
+    sym = _load("cds_boundary", "policy/check_doc_symbols.py")
+    assert sym._INDEX_REL == "docs/MODEL_INDEX.md"
 
 
 def test_anchor_grammars_are_disjoint() -> None:

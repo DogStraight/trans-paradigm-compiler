@@ -60,16 +60,16 @@
 
 `python tools/lang_penetration.py`（本档最近一次复跑）：
 
-- ① **结构名字面量（硬信号）11 处，全在 parser**，且全是**引擎表达式树/节点协议名**：
-  `parser/_constants.py:35,36`（`Root`/`Comment`）、`parser_core.py:231`（`MacroCall`）、
-  `pratt_parser.py:149,155,158,407,457,525,605,642`（`Number`/`Identifier`/`UnaryOp`/
-  `BinaryOp`/`TernaryOp`）。语言包按这些名声明 renderer，属契约。**analyzer 0 处**。
-- ② **Tier A 语言对象词命中 68 处**：linter 21 / renderer 18 / core 11 / lexer 7 /
-  **analyzer 6** / transform 3 / pipeline 2。analyzer 的 6 处**全是产物契约键名**
+- ① **结构名字面量（硬信号）13 处**（2026-12-08 复跑）：11 处是**引擎表达式树/节点协议名**
+  （`Root`/`Comment`/`MacroCall`/`Number`/`Identifier`/`UnaryOp`/`BinaryOp`/`TernaryOp`，
+  集中在 `parser/_constants.py`、`parser/parser_core.py`、`parser/pratt_parser.py`），
+  另 2 处是 `pipeline/__init__.py` 的 `"L"`（诊断格式 `L{line}:C{col}` 误报）。**analyzer 0 处**。
+- ② **Tier A 语言对象词命中 74 处**（linter 23 / renderer 18 / core 11 / lexer 7 /
+  **analyzer 6** / preprocessor 4 / parser 3 / pipeline 2）。analyzer 的 6 处**全是产物契约键名**
   （`analyzer/structure.py` 的 `inst_sites`/`inst_module_name`、`analyzer/checker.py:226`
-  `inst_sites`）——语言语义实现已随精化基座重构移入语言包
-  （`grammar/verilog/plugins/elaboration/_graph.py::_is_signal_expr`、
-  `_elaborator.py::_register_port`/`_inst_name_of`）。
+  `inst_sites`）；preprocessor 4 处是 `condition.py` 的局部变量 `width`；其余命中在历史复盘中
+  已逐条定性为误报/契约键。语言语义实现仍在语言包（`elaboration/_graph.py` 等）。
+  **行号随重构漂移，判读以 `python tools/lang_penetration.py` 输出为准。**
 - **同名陷阱**：`Root`/`Comment`/`UnaryOp`/`BinaryOp`/`TernaryOp`/`Number`/`Identifier`/
   `MacroCall` 是**引擎表达式树协议**（pratt 建节点 + 语言包按此名声明 renderer），不属渗透。
   判"是协议还是渗透"的问法：**这个名字是引擎要求的契约，还是引擎对某种语言语法形态的假设**？

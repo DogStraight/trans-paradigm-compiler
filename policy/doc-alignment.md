@@ -34,7 +34,8 @@ Doc: linter/linter_architecture.md   # 文件级引用（稳定，不随章节�
 
 - **新增知识单元**（新模块/新决策/新机制）：三处同步——文件头 `Doc:`、文档 `Impl:`、`MODEL_INDEX.md` 一行。
 - 引用的是"知识单元"级对齐（模块/关键符号），**不是每行注释**——避免成为新的维护负担。
-- 符号重命名后更新 `Impl:` 与 `MODEL_INDEX.md`（grep `::` 可全量核对）。
+- 符号重命名后更新 `Impl:` 与 `MODEL_INDEX.md`；`MODEL_INDEX` 的 `::` 锚点由
+  `check_doc_symbols.py` 机械核对（不再依赖 grep + 人眼）。
 
 ## 引用纪律（锚稳定机制，不锚 ADR）
 
@@ -55,6 +56,8 @@ Doc: linter/linter_architecture.md   # 文件级引用（稳定，不随章节�
 
 - `check_doc_refs.py`：D1（Doc: 目标存在）/D2（导航索引条目存在）gate +
   D3（Impl:/Test: 文件级，含 blockquote 续行）/D4（孤儿）info。
+- `check_doc_symbols.py`：`MODEL_INDEX.md` 的 `path::symbol` 锚点 gate（AST 验符号
+  存在，不 import 代码；`Class.method`、`self.x` 实例属性、斜杠/花括号并列均支持）。
 - `doc_sync.py`：rename/delete 时批量清理机械可清引用（Doc: 行 / 索引表格行），
   正文叙述引用（`references.md「章节」`）列人工清单。
 

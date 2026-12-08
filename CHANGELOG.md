@@ -21,6 +21,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 > 未发布变更（下一版）。
 
+### Added
+- **MODEL_INDEX 符号锚点门禁（知识层失真收口，2026-12-08）**：新增
+  `policy/check_doc_symbols.py`（AST 验 `path::symbol`，不 import；支持 `Class.method`、
+  `self.x` 实例属性、斜杠/花括号并列），接入 CI 与 `ci_rehearsal`。首跑发现 **7 处失效锚点**
+  （`GrammarRule._check_pos_ref`、`Lexer._match_macro_at`、`ConfigRegistry._tier_*` 等
+  写错层级/实例属性），已逐条修正。判据：失效符号必红（`tests/policy/test_check_doc_symbols.py`，
+  把符号检查变异为空转后 2 failed）；改前 7 处 → 改后 PASS。
+- **声明-消费对称门禁（2026-12-08）**：`tests/policy/test_config_declaration_consumers.py`
+  对每个内置包断言"代码读取的字面量键不得是被展平父表"（未声明但存在 `K.*` 子键 ⇒
+  必然 KeyError）。`formatter.wrap` 改前红、改后绿。**本轮验证**：全量 `pytest tests`
+  **4680 passed / 7 skipped**；A/B verilog CLI 产物 **0/144**；`pyright` 改动文件 0 errors。
+
 ### Changed
 - **linter 检查族挂载协议统一（T4-D9，2026-12-08）**：`[macro_syntax]` 原经
   `[preprocessor] macro_config` 读取——与 `[linter] macro_hygiene`/`style_check` 是**两套挂载协议**，
@@ -36,6 +48,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `pyright --project pyrightconfig.strict.json` → 全仓 **0 errors / 0 warnings**（改动文件单独跑同为 0）。
 
 ### Fixed
+- **`[formatter.wrap]` 死配置（T4-D2 第二例，2026-12-08）**：`_load_wrap_config()` 按父表键
+  `ConfigRegistry.get("formatter.wrap")` 读取，而内联表被展平成
+  `formatter.wrap.over_column_penalty` / `formatter.wrap.break_penalties.*` ⇒ `KeyError`
+  落入默认值，声明的惩罚表/超列惩罚从未生效（值恰好=默认，故不可见）。修法 = 逐点键读取。
+  判据：临时包 `over_column_penalty=999` / `break_penalties.comma=7` ⇒ 返回 999/7；旧 loader
+  上 `assert 10 == 999` 红（`test_wrap_config_flat_keys_drive_penalties`）。
 - **formatter 风格声明是死配置（T4-D2 第一步，2026-12-08）**：`[formatter.style]` 声明
   `indent_width`/`max_line_width`，但 `formatter/style.py` 按**表键** `formatter.style`
   读取，而 `ConfigRegistry` 把内联表展平成 `formatter.style.<key>` ⇒ `KeyError` 落入

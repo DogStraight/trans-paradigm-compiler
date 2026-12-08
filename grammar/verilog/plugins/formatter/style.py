@@ -27,21 +27,11 @@ def load_style() -> dict:
     `[formatter.style]` 只保留 formatter 独有的折行阈值 `max_line_width`
     （与 renderer 的 `max_inline` 是不同真相：前者是硬折行阈值，后者是 Doc IR
     行内预算）。
+
+    约定：组件本地配置只支持**内联表**（键展平为 `formatter.style.<key>`）；
+    文件式声明（`{ file, section }`）不受支持。
     """
     from core.config_registry import ConfigRegistry
-    from core.errors import ConfigError
-
-    # 文件式声明（`formatter.style = { file = ..., section = ... }`）会以**表键**
-    # 注册，绕过内联展平约定；这里显式拒绝，否则 load 会被静默忽略（等于死配置）。
-    try:
-        table = ConfigRegistry.get("formatter.style")
-    except (KeyError, RuntimeError):
-        table = None
-    if table is not None:
-        raise ConfigError(
-            "[formatter.style] 须写成内联表（键展平为 formatter.style.<key>）；"
-            "不支持文件式声明（会静默取默认值）"
-        )
 
     result = {"indent_width": 4, "max_line_width": 100}
     # 缩进：renderer 布局声明（单一来源；未声明 → 代码默认 4）

@@ -102,6 +102,9 @@ jobs:
           #   （默认只打印 [告警]；CI 里必须红，否则"可见通道"等于没人看）
           python policy/check_hardcode.py --strict-doc --strict-import --strict-parse
           python policy/check_doc_refs.py --strict-input
+          # check_doc_symbols：MODEL_INDEX 的 path::symbol 锚点（AST 验符号存在；
+          # 文件级引用由 check_doc_refs 负责，两者分工见 policy/doc-alignment.md）
+          python policy/check_doc_symbols.py
           # check_invariants：不变量清单门禁——docs/invariants.toml 的锚点
           #   （policy 规则 id / 测试函数 / 变异序号）必须可解析，防清单腐烂
           python policy/check_invariants.py

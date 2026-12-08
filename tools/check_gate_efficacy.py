@@ -1278,6 +1278,14 @@ _MUTATIONS: list[dict[str, str]] = [
         "new": "            if False:  # 变异：不变量锚点错误不上报\n",
         "test": "tests/policy/test_invariants_manifest.py",
     },
+    {
+        "why": "MODEL_INDEX 符号锚点若只验文件不验符号 ⇒ 函数/类改名后索引仍 PASS"
+               "（导航表安静说谎）；本变异证明 test_check_doc_symbols 握着符号存在分支",
+        "file": "policy/check_doc_symbols.py",
+        "old": "    return [p.strip() for p in re.split(r\"[/,]\", s) if p.strip()]\n",
+        "new": "    return []  # 变异：符号检查空转\n",
+        "test": "tests/policy/test_check_doc_symbols.py",
+    },
 ]
 
 

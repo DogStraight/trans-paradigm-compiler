@@ -157,6 +157,35 @@ def test_style_single_source_drives_format(tmp_path):
         )
 
 
+def test_wrap_config_flat_keys_drive_penalties(tmp_path):
+    """临时包：`[formatter.wrap]` 的展平点键真正被读（旧实现读父表 → 永远默认）。"""
+    from core.config_registry import ConfigRegistry
+    from core.define import DEFAULT_RULES_DIR
+    from grammar.verilog.plugins.formatter.passes.wrap import _load_wrap_config
+
+    repo = Path(__file__).resolve().parents[3]
+    pack = tmp_path / "verilog"
+    shutil.copytree(repo / "grammar" / "verilog", pack)
+    tpc = pack / "plugins" / "formatter" / "tpc.toml"
+    text = tpc.read_text(encoding="utf-8")
+    text = text.replace("over_column_penalty = 10", "over_column_penalty = 999")
+    text = text.replace("comma = 1", "comma = 7")
+    tpc.write_text(text, encoding="utf-8")
+    try:
+        ConfigRegistry.load_all(
+            str(pack), plugins_dir=os.path.join(str(pack), "plugins")
+        )
+        penalties, over = _load_wrap_config()
+        assert over == 999, over
+        assert penalties["comma"] == 7, penalties
+        assert penalties["logic"] == 10, penalties  # 未改的键保持默认
+    finally:
+        ConfigRegistry.load_language(
+            DEFAULT_RULES_DIR,
+            plugins_dir=os.path.join(DEFAULT_RULES_DIR, "plugins"),
+        )
+
+
 def test_style_drives_indent_width(monkeypatch):
     """indent_width 配置驱动缩进宽度（build_engine 传参给 indent pass）。"""
     from grammar.verilog.plugins.formatter import build_engine

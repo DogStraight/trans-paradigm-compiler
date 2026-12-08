@@ -53,26 +53,28 @@ _MAX_WRAP_ROUNDS = 8
 
 
 def _load_wrap_config() -> tuple[dict, int]:
-    """从 ConfigRegistry 读 [formatter.wrap]（语言包 tpc.toml）。
+    """从 ConfigRegistry 读 `[formatter.wrap]` 的**展平点键**（语言包 tpc.toml）。
 
+    键形态：`formatter.wrap.over_column_penalty` /
+    `formatter.wrap.break_penalties.<类别>`（内联表由 ConfigRegistry 展平；
+    文件式声明不受支持，约定同 `formatter/style.py`）。
     Returns: (break_penalties, over_column_penalty)。缺省值保证无配置可用。
     """
     penalties = dict(_DEFAULT_PENALTIES)
     over = _DEFAULT_OVER_COLUMN
     from core.config_registry import ConfigRegistry
+    for key in penalties:
+        try:
+            penalties[key] = int(
+                ConfigRegistry.get(f"formatter.wrap.break_penalties.{key}")
+            )
+        except (KeyError, RuntimeError):
+            # 未声明该键 / 配置未加载 → 该键用代码内默认（其它异常照抛）
+            pass
     try:
-        cfg = ConfigRegistry.get("formatter.wrap")
+        over = int(ConfigRegistry.get("formatter.wrap.over_column_penalty"))
     except (KeyError, RuntimeError):
-        # 未声明 / 未加载 → 用代码内默认（只认这两种，其它异常照抛）
-        return penalties, over
-    if isinstance(cfg, dict):
-        bp = cfg.get("break_penalties")
-        if isinstance(bp, dict):
-            for k, v in bp.items():
-                if k in penalties:
-                    penalties[k] = int(v)
-        if "over_column_penalty" in cfg:
-            over = int(cfg["over_column_penalty"])
+        pass
     return penalties, over
 
 
