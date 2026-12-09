@@ -113,6 +113,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `pyright --project pyrightconfig.strict.json` → 全仓 **0 errors / 0 warnings**（改动文件单独跑同为 0）。
 
 ### Fixed
+- **C parser 作用域改用 peek 单源（T4-D8 收口，2026-12-09）**：`[CompoundStmt.parser]` /
+  `[FuncDef.parser]` 手抄的 `scope` 改为 `peek = { scope = "analyzer" }`，删除 parser
+  侧重复声明；两包 parser 作用域帧都从 analyzer 单源拷贝。判据：C + parser
+  **1460 passed**；C A/B **0/14**（帧值不变）。残留观察：V 的 peek 无 AST 承重
+  （parser scope 未被消费），同机制保留，不再算两套拼写；删引擎 peek 支持会动
+  schema/测试/baseline，另立触发。
 - **行宽单一源（T4-D2 收口，2026-12-08）**：`[renderer].style` 新增 `line_width`；
   formatter 与 linter ST003 共读；删 `[formatter.style]`（整段）与
   `[style_check].max_line_width`；`[linter] style_check` 出现旧键或缺少

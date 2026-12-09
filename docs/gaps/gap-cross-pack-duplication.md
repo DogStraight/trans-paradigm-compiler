@@ -1,7 +1,7 @@
 # Gap — 跨包重复实现（同一能力两套可执行载体、互不通用）
 
 - 状态：**部分收敛**（D9 已收敛：linter 检查族挂载协议统一；D2 已收敛：两处死配置 +
-  indent/line_width 单一源；剩余 = D3、D5–D8、D10；**→ 0.1.6 架构轴**，
+  indent/line_width 单一源；D8 已收敛：C 改用 peek；剩余 = D3、D5–D7、D10；**→ 0.1.6 架构轴**，
   排期顺序见 `ROADMAP.md`「跨包重复收敛」）
 - 关联：`gap-engine-abstraction-audit.md`（T3 台账——本档补「跨包重复实现」轴）；`gap-language-penetration.md`（相邻：引擎持语言语义）；`gap-feature-scatter.md`（P-A 同一事实多处登记）
 - 参照：—
@@ -29,7 +29,7 @@
 | D5 | 格式化的注释/指令拼写与输入契约 | renderer 声明驱动（`comment_syntax`） | formatter 硬编码 8+ 处；ifdef 家族生产不可达 | 真重复（两套输入契约） | 高·复现（D5b） |
 | D6 | 空体宏调用往返 | 无策略（默认 splice） | `macro_policy` Python 策略 | 单套实现·不可复用 | 高·复现 |
 | D7 | 符号声明 | `c_symbol_collect` + parser `register` | 引擎 `symbol_declare`（scope 推断） | 半重复（两套词汇） | 中 |
-| D8 | 解析期作用域声明 | parser `scope` + analyzer `scope` 手抄 | `[X.parser.peek] scope="analyzer"` 单源 | 半重复（两套拼写） | 中 |
+| D8 | 解析期作用域声明 | `peek = { scope = "analyzer" }`（2026-12-09 起） | `[X.parser.peek] scope="analyzer"` 单源 | **已收敛**（C 改用 peek；parser 侧 scope 手抄删除） | — |
 | D9 | linter 检查挂载 | `[linter] macro_syntax`（2026-12-08 起） | `[linter]` 键（macro_hygiene/style_check） | **已收敛**（挂载协议统一：`[linter]` 检查族 → `linter.<检查名>`，能力面 `linter.rules`） | — |
 | D10 | 跨文件单元/定义索引 | 图只有 include 边、无定义索引 | `module_index` → 图 definitions + 检查直读 | 半重复（一个能力三条消费路径） | 中·探针 |
 
@@ -86,11 +86,15 @@
   （`grammar/c/01_declarations.toml:51` 的 3 条 vs `:78` 的 1 条）。
 - **方向**：引擎 symbol 原语加 site/多路径/历史/不报 E001 策略，C 回同一原语；否则至少加两处一致性门禁。
 
-### D8. 解析期作用域声明两套拼写
-- Verilog 用 `[X.parser.peek] scope="analyzer"` 单源（`grammar/verilog/01_module/00_base.toml:40`、`.../50_func_task.toml:41`，共 4 条）；
-  C 手抄 parser+analyzer 两处（`grammar/c/03_statements.toml:33` vs `:41`、`:123` vs `:136`）。
-- 评审探针：去掉全部 scope 帧后 V 的 AST 逐字节不变（peek 无运行期承重）、C 解析失败 ⇒ `peek` 是否该保留待复核
-  （T3 台账 `gap-engine-abstraction-audit.md` #3 行"Verilog 走 peek + typed_ports"表述需修正）。
+### D8. 解析期作用域声明两套拼写（**已收敛，2026-12-09**）
+- 原状：V 用 `[X.parser.peek] scope="analyzer"` 单源（4 条）；C 手抄 parser+analyzer 两处
+  （`grammar/c/03_statements.toml:33` vs `:41`、`:123` vs `:136`）。
+- 收敛：C 的 `[CompoundStmt.parser]` / `[FuncDef.parser]` 改为
+  `peek = { scope = "analyzer" }`，删除 parser 侧 `scope` 手抄；两包 parser 作用域帧
+  都从 analyzer 单源拷贝（`core/define.py::_resolve_peek`）。
+- 判据：`tests/languages/c + tests/engine/parser` **1460 passed**；C A/B **0/14**
+  （帧值不变）。残留观察：V 的 peek 无 AST 承重（parser scope 未被消费），同机制保留，
+  不再算两套拼写；删引擎 peek 支持会动 schema/测试/baseline，另立触发。
 
 ### D9. linter 检查挂载两套协议（**已收敛，2026-12-08**）
 - 原状：Verilog 走 `[linter]` 段（`macro_hygiene/style_check` → `linter.<检查名>`），

@@ -28,9 +28,10 @@ production = [
     "@Stmt*",
     "bracket.r_curly_bracket",
 ]
-# 块作用域帧（解析期符号表；与既有 `[CompoundStmt.analyzer] scope` 对齐）。
-# 块内声明注册/同名遮蔽/出块回滚都由 `_ScopeStack` 快照机制承担（见 gap-c-typedef-cast）。
-scope = { kind = "block" }
+# 块作用域帧（解析期符号表）：经 `peek` 从 `[CompoundStmt.analyzer] scope` 单源拷贝
+# （不再手抄一份；见 T4-D8）。块内声明注册/同名遮蔽/出块回滚都由 `_ScopeStack`
+# 快照机制承担（见 gap-c-typedef-cast）。
+peek = { scope = "analyzer" }
 
 [CompoundStmt.parser.node]
 body = "$2"
@@ -119,8 +120,9 @@ production = [
     "(@Declarator|@TypedefDeclarator)",
     "@CompoundStmt",
 ]
-# 解析期作用域帧 + 函数名注册（解析序单遍符号判定；见 gap-c-typedef-cast）
-scope = { kind = "function" }
+# 解析期作用域帧（经 peek 从 `[FuncDef.analyzer] scope` 单源拷贝）+ 函数名注册
+# （解析序单遍符号判定；见 gap-c-typedef-cast）
+peek = { scope = "analyzer" }
 register = [
     { name_paths = ["declarator.direct.head.content", "declarator.declarator.direct.head.content"], kind = "function" },
 ]
