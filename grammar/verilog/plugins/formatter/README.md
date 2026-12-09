@@ -20,6 +20,7 @@ Verilog formatter：**文本行 pass 管线**，操作裸 `list[str]` + 行上�
 ```
 源文本
   → pre_scan_passes（能力面声明的前置文本遍：拆端口尾行 + 拆参数化实例化尾行）
+  → TextStyle（文本层事实：注释标点 + 指令前缀/名字，见下节）
   → BoundaryScanner.scan（token 流 → 每行 LineContext）
   → FormatterEngine.run（按配置依次执行 pass）
     → indent（缩进重排，最前）
@@ -58,6 +59,28 @@ Verilog formatter：**文本行 pass 管线**，操作裸 `list[str]` + 行上�
   wrap 续行段标记 `multi_line_cont`——根治"拆行后行号漂移"。
 - 引擎 run 后兜底对齐：漏同步的 pass 自动按就近行派生补齐。
 
+## 文本层事实（syntax.py，2026-12-09 T4-D5a）
+
+formatter 按行判断注释与指令，但**标点不在本插件里写**——语言包已经声明：
+
+| 事实 | 声明面 | 引擎读取点 |
+|------|--------|-----------|
+| 注释标点 | `base/_lexer.toml` `[comment].pairs` | `lexer/comment_syntax.py` |
+| 指令前缀 + 名字 | `base/_macro.toml` `[macro_recognition]` | `preprocessor/macro_shape.py` |
+
+`syntax.py::TextStyle` 把两者归一成一个可注入对象（`line_starts` / `block_open` /
+`block_close` / `directive_prefix` / `directive_names`）——`boundary.py` 与全部
+pass 只消费它。注入面：`format_source` 与管线 `format_generated`（能力键
+`build_text_style`）按实际 `rules_dir` 构造并显式传入；直调 pass/扫描器未传时取
+本包声明（`default_text_style`，formatter 随包发布、只服务该包）。
+
+**例外（语言侧语义，非声明事实）**：条件编译的**语义分组**（`ifdef/ifndef` 开、
+`elsif`/`else` 中、`endif` 收）留在 `syntax.py` 的 `_CONDITIONAL_*` 词根——声明面
+只给"哪些名字是指令"，没有分组；**前缀仍取声明**，换前缀的语言包不用改 formatter。
+
+门禁：`tests/languages/verilog/test_formatter_text_sources.py`（formatter 代码不得
+出现声明过的文本字面量；临时包改声明后行为必须跟随）。
+
 ## 边界扫描（boundary.py）
 
 token 流单次遍历 → 每行 LineContext：scope 栈/块头块尾/ifdef 分支/单语句头/
@@ -82,7 +105,8 @@ token 流单次遍历 → 每行 LineContext：scope 栈/块头块尾/ifdef 分�
 | `engine.py` | 引擎：内建遍编排（`PassKind` + `criterion` 量化拒绝） |
 | `boundary.py` | 结构边界扫描（token 流 → 每行 LineContext） |
 | `grouping.py` | 格式化行分组工具 |
-| `style.py` | formatter 风格参数加载 |
+| `style.py` | formatter 风格参数加载（缩进/行宽） |
+| `syntax.py` | 文本层事实：注释标点 + 指令前缀/名字（声明驱动的唯一读取点） |
 | `passes/` | 内建 pass 族（`indent`/`ifdef`/`ifdef_annotate`/`column_align`/`inst_port`/`wrap`/`wrap_comments`） |
 | `_capability.py` | 能力入口（`[capabilities]` 声明，见 `core/component_protocol.md`） |
 

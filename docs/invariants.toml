@@ -75,3 +75,13 @@ verification = "mechanized"
 gate = "tests/policy/test_ratchet_not_vanish.py::test_every_ratchet_is_wired_to_the_guard"
 violation_probe = "tests/policy/test_ratchet_not_vanish.py::test_structural_score_empty_score_exits_2"
 known_pass = "四处入口（structural_score / feature_sites / min_pack_probe / assert_strength）都调 tools/_ratchet.guard_not_vanished；空集合驱动时 exit 2（外部证伪 F1 的复现即反例）"
+
+[[invariant]]
+id = "INV-TEXT-SPELLING-SINGLE-SOURCE"
+statement = "语言侧文本层判定（注释标点/指令前缀与名字）只从语言包声明取，插件里不留副本"
+violation = "formatter 的扫描/pass 直接写字面量注释标点或指令文本，语言包改声明后判定不跟随"
+observable = "临时包改 [comment]/[macro_recognition] 声明，格式化行为必须跟随；静态扫描插件代码出现声明过的文本字面量即红"
+verification = "mechanized"
+gate = "tests/languages/verilog/test_formatter_text_sources.py::test_formatter_code_has_no_declared_text_literals"
+violation_probe = "tests/languages/verilog/test_formatter_text_sources.py::test_line_comment_from_declaration_drives_wrap"
+known_pass = "syntax.py::TextStyle 是唯一读取点（改前 17 处/47 个常量被门禁抓获，改后 0）；临时包 `##` 行注释折行、`$` 指令前缀扫描均跟随声明"

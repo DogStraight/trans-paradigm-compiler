@@ -21,6 +21,7 @@ from __future__ import annotations
 from typing import Any
 
 from ..boundary import LineContext
+from ..syntax import TextStyle, default_text_style
 
 # 默认行宽
 DEFAULT_MAX_WIDTH = 100
@@ -99,14 +100,23 @@ def _derive_cont_ctx(ctx: LineContext) -> LineContext:
     )
 
 
-def _is_comment_or_directive(line: str, is_directive: bool = False) -> bool:
+def _is_comment_or_directive(
+    line: str,
+    style: TextStyle,
+    is_directive: bool = False,
+    is_comment_cont: bool = False,
+) -> bool:
+    """注释行 / 指令行（拼写取自 `style`，块注释内部段按 ctx 标记）。
+
+    `is_comment_cont`：本行是跨行块注释内部段（` * ...` 这类只由 ctx 知道，
+    不靠行首字符猜）；`is_directive`：指令行（boundary 按声明前缀 + token
+    推导）不折——折了改变宏体/条件结构；非指令宏调用语句（`LUI: $display(...)`）
+    可折。无 contexts 时保守视为指令（不折）。
+    """
     s = line.lstrip()
-    if s.startswith("//") or s.startswith("/*") or s.startswith("*"):
+    if is_comment_cont or style.starts_comment(s):
         return True
-    if s.startswith("`"):
-        # 指令（`ifdef/`define 等，boundary 配置推导）不折——折了改变宏体/
-        # 条件结构；非指令宏调用语句（`LUI: $display(...)`）可折。无 contexts
-        # 时保守视为指令（不折）。
+    if style.starts_directive(s):
         return is_directive
     return False
 
@@ -136,10 +146,10 @@ def _is_block_header(line: str) -> bool:
     return first in _HEAD_KEYWORDS and "(" in s
 
 
-def _split_trailing_comment(line: str) -> tuple[str, str]:
-    """分离行尾 `//` 注释，返回 (代码部分, 注释部分含 `//`)。
+def _split_trailing_comment(line: str, style: TextStyle) -> tuple[str, str]:
+    """分离行尾行注释，返回 (代码部分, 注释部分含注释起始)。
 
-    只在字符串外找 `//`。wrap 折行依赖它：
+    只在字符串外找声明的行注释起始（`style.line_starts`）。wrap 折行依赖它：
       - 分号判据：`wire x = ... ; // comment` 的注释挡住 `endswith(";")`
         （darkriscv 带注释声明超宽不折的根因）——判据应在代码部分做。
       - 折行后注释跟尾行（注释不折，但随语句语义位置走）。
@@ -148,7 +158,7 @@ def _split_trailing_comment(line: str) -> tuple[str, str]:
     for i, ch in enumerate(line):
         if ch == '"':
             in_str = not in_str
-        elif ch == "/" and not in_str and i + 1 < len(line) and line[i + 1] == "/":
+        elif not in_str and any(line.startswith(m, i) for m in style.line_starts):
             return line[:i].rstrip(), line[i:]
     return line.rstrip(), ""
 
@@ -280,7 +290,7 @@ def _parse_line(parser: Any, src: str):
 
 
 def _break_candidates(
-    line: str, penalties: dict, parser: Any = None
+    line: str, penalties: dict, style: TextStyle, parser: Any = None
 ) -> list[tuple[int, int]]:
     """收集所有断点候选，每个带断点惩罚值。
 
@@ -298,7 +308,7 @@ def _break_candidates(
     ast_ok = bool(parser) and bool(_parse_line(parser, _wrap_line_src(line)))
     # 三目链中间行（行尾 `:`/`,` 且含 `?`）语义已由结构确认（续接下一分支），
     # concat `{}` 逗号放行——否则断点全在 concat 内被禁，行无法折
-    is_ternary_cont = _is_ternary_cont_line(line)
+    is_ternary_cont = _is_ternary_cont_line(line, style)
     allow_concat = ast_ok or is_ternary_cont
     cands: list[tuple[int, int]] = []
     for h in _BREAK_HINTS:
@@ -316,13 +326,13 @@ def _break_candidates(
     return cands
 
 
-def _is_ternary_cont_line(line: str) -> bool:
+def _is_ternary_cont_line(line: str, style: TextStyle) -> bool:
     """三目链中间行：行尾 `:`/`,` 且行内含 `?`（续接下一分支的链段）。
 
     这类行单行解析通常失败（未闭合三目），但结构语义已由行尾分隔符确认；
     wrap 放行其内部断点（嵌套三目/concat 逗号），续行仍以 `:`/`,` 结尾链不破。
     """
-    code, _ = _split_trailing_comment(line)
+    code, _ = _split_trailing_comment(line, style)
     return (
         code.rstrip().endswith((":", ",")) and "?" in code
     )
@@ -347,6 +357,7 @@ def _find_break_point(
     penalties: dict,
     over: int,
     indent_width: int = 4,
+    style: TextStyle | None = None,
     parser = None,
 ) -> int | None:
     """选总惩罚最小的断点（Verible 惩罚模型，替代最右贪心）。
@@ -355,9 +366,10 @@ def _find_break_point(
     尾行超列加重（×2）——尾行还可能继续折，超列更伤。选总惩罚最小者；
     并列时取更靠右的（保留更长前缀，更保守）。
     """
+    style = style or default_text_style()
     indent = _indent_of(line)
     cont_indent = indent + " " * indent_width
-    cands = _break_candidates(line, penalties, parser=parser)
+    cands = _break_candidates(line, penalties, style, parser=parser)
     if not cands:
         return None
 
@@ -386,6 +398,7 @@ def run_wrap_pass(
     penalties: dict | None = None,
     over_column: int | None = None,
     parser: Any = None,
+    style: TextStyle | None = None,
 ) -> list[str]:
     """折行：超宽行在惩罚最小断点拆成多行（贪婪拆到尾行 ≤ 宽，保证幂等）。
 
@@ -407,11 +420,13 @@ def run_wrap_pass(
     """
     if penalties is None or over_column is None:
         penalties, over_column = _load_wrap_config()
+    style = style or default_text_style()
     out: list[str] = []
     new_ctxs: list[LineContext] = []
     for i, line in enumerate(lines):
         is_cont = i < len(contexts) and contexts[i].multi_line_cont
         is_directive = i < len(contexts) and contexts[i].is_directive
+        is_comment_cont = i < len(contexts) and contexts[i].is_comment_cont
         ctx = contexts[i] if i < len(contexts) else None
         segs = _wrap_line(
             line,
@@ -422,6 +437,8 @@ def run_wrap_pass(
             already_cont=is_cont,
             parser=parser,
             is_directive=is_directive,
+            is_comment_cont=is_comment_cont,
+            style=style,
         )
         out.extend(segs)
         if ctx is not None:
@@ -435,14 +452,22 @@ def run_wrap_pass(
     return out
 
 
-def _wrap_blocked(line: str, max_width: int, is_directive: bool) -> bool:
+def _wrap_blocked(
+    line: str,
+    max_width: int,
+    is_directive: bool,
+    is_comment_cont: bool,
+    style: TextStyle,
+) -> bool:
     """粗判据：不超宽 / 空行 / 注释与指令行 / 端口列表 → 不折。"""
     if len(line) <= max_width:
         return True
     stripped = line.lstrip()
     if not stripped:
         return True
-    if _is_comment_or_directive(line, is_directive=is_directive):
+    if _is_comment_or_directive(
+        line, style, is_directive=is_directive, is_comment_cont=is_comment_cont
+    ):
         return True
     return stripped.split()[0] in _NO_WRAP_HEADS  # 端口列表不折
 
@@ -458,7 +483,7 @@ def _decl_without_init(first: str, code_part: str) -> bool:
     return "=" not in code_part
 
 
-def _has_wrappable_tail(line: str, code_part: str) -> bool:
+def _has_wrappable_tail(line: str, code_part: str, style: TextStyle) -> bool:
     """行"尾部形态"是否允许折：块头 / 三目链中间行 / 以分号收尾的完整语句。
 
     已有续行（无分号结尾）不折——已由前面的 wrap 处理；块头行例外：
@@ -469,25 +494,31 @@ def _has_wrappable_tail(line: str, code_part: str) -> bool:
     """
     if _is_block_header(line):
         return True
-    if _is_ternary_cont_line(line):
+    if _is_ternary_cont_line(line, style):
         return True
     return code_part.rstrip().endswith(";")
 
 
-def _split_for_wrap(line: str, max_width: int, is_directive: bool) -> tuple[str, str] | None:
+def _split_for_wrap(
+    line: str,
+    max_width: int,
+    is_directive: bool,
+    is_comment_cont: bool,
+    style: TextStyle,
+) -> tuple[str, str] | None:
     """判"是否要折"；要折返回 (去注释代码部分, 行尾注释)，不折返回 None。
 
     行尾注释先分离：分号判据、声明 `=` 判据都在代码部分做（注释内容不干扰），
     折出的行注释跟尾行（注释不折，但随语句语义位置走）。
     """
-    if _wrap_blocked(line, max_width, is_directive):
+    if _wrap_blocked(line, max_width, is_directive, is_comment_cont, style):
         return None
     stripped = line.lstrip()
     first = stripped.split()[0] if stripped.split() else ""
-    code_part, trailing = _split_trailing_comment(line)
+    code_part, trailing = _split_trailing_comment(line, style)
     if _decl_without_init(first, code_part):
         return None
-    if not _has_wrappable_tail(line, code_part):
+    if not _has_wrappable_tail(line, code_part, style):
         return None
     return code_part, trailing
 
@@ -540,6 +571,7 @@ def _split_segments(
     cont_indent: str,
     trailing: str,
     parser: Any,
+    style: TextStyle,
 ) -> list[str]:
     """分段折行：每轮折"最宽段"（含首段），直到所有段 ≤ max_width 或无断点。
 
@@ -558,7 +590,8 @@ def _split_segments(
             break
         cur = segments[widest]
         pt = _find_break_point(
-            cur, max_width, penalties, over_column, indent_width, parser=parser
+            cur, max_width, penalties, over_column, indent_width, style,
+            parser=parser,
         )
         if pt is None:
             break
@@ -578,6 +611,8 @@ def _wrap_line(
     already_cont: bool = False,
     parser: Any = None,
     is_directive: bool = False,
+    is_comment_cont: bool = False,
+    style: TextStyle | None = None,
 ) -> list[str]:
     """折单行：循环拆到每段 ≤ max_width。尾行缩进 = 语句头缩进 + 1 级。
 
@@ -590,7 +625,10 @@ def _wrap_line(
     """
     if penalties is None or over_column is None:
         penalties, over_column = _load_wrap_config()
-    split = _split_for_wrap(line, max_width, is_directive)
+    style = style or default_text_style()
+    split = _split_for_wrap(
+        line, max_width, is_directive, is_comment_cont, style
+    )
     if split is None:
         return [line]
     code_part, trailing = split
@@ -606,6 +644,7 @@ def _wrap_line(
         cont_indent,
         trailing,
         parser,
+        style,
     )
     # 行尾注释附回最后一行（代码语义位置 = 语句尾）
     if trailing:

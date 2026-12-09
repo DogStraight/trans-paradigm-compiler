@@ -257,10 +257,11 @@
 ## 跨包重复收敛（T4，0.1.6 架构轴）
 
 > 2026-11-27 审查（`docs/gaps/gap-cross-pack-duplication.md`）：同一能力两套可执行载体、
-> 互不通用；判据/复现/证据全在台账，本档只留排期方向。D9（linter 检查挂载协议）已收敛
-> （2026-12-08：`[linter] macro_syntax`，见台账 D9 判据）；D2 也已收敛（两处死配置 +
-> indent/line_width 单一源 `renderer.style`；`max_inline` 独立）。剩余 D3、D5–D8、D10
-> 排 0.1.6，顺序 = D3 常量求值原语 → D5 formatter 拼写/输入契约 → D6 空体宏策略声明化 →
-> D7/D8/D10 半重复。
+> 互不通用；判据/复现/证据全在台账，本档只留排期方向。已收敛：D9（linter 检查挂载协议，
+> 2026-12-08：`[linter] macro_syntax`）、D2（两处死配置 + indent/line_width 单一源
+> `renderer.style`；`max_inline` 独立）、D8（C parser 改用 peek，2026-12-09）、
+> D5(a)（formatter 文本层接声明单源 `syntax.py`，2026-12-09）。剩余 D3、D5(b)、D6–D7、D10
+> 排 0.1.6，顺序 = D3 常量求值原语 → D5(b) formatter 输入契约（待决策）→ D6 空体宏策略
+> 声明化 → D7/D10 半重复。
 > **ROI 选序（2026-12-08）**：D9 先做（投入 = 一处声明迁移 + 删旧读取路径；产出 = 两套协议收敛、
 > 能力门禁转真、无用户可见变化），D2 排在其后（需先定性两宽度是否同一真相，投入不确定）。

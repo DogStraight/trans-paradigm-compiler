@@ -13,17 +13,22 @@ from __future__ import annotations
 
 from ..boundary import LineContext
 from ..style import line_indent_width
-
-# 条件编译指令行（`ifdef/`ifndef/`else/`elsif/`endif`）：PicoRV32 风格顶格，
-# 不随代码块缩进（gen 原始即顶格，indent 按 depth 重算会破坏）。
-_IFDEF_DIRECTIVE = ("`ifdef", "`ifndef", "`else", "`elsif", "`endif")
+from ..syntax import TextStyle, default_text_style
 
 
 def run_indent_pass(
     lines: list[str],
     contexts: list[LineContext],
     indent_width: int = 4,
+    style: TextStyle | None = None,
 ) -> list[str]:
+    """缩进重排；`style` 提供指令拼写（未传 → 本包声明）。
+
+    条件编译指令行（`ifdef/`ifndef/`else/`elsif/`endif`）PicoRV32 风格顶格，
+    不随代码块缩进（gen 原始即顶格，indent 按 depth 重算会破坏）——拼写取自
+    语言包声明（`syntax.py`），不写字面量。
+    """
+    style = style or default_text_style()
     result = list(lines)
     comment = _CommentShifter()
     # contexts 必须**按源行序**遍历：多行块注释的内部段 ctx 在 boundary 里先于
@@ -42,10 +47,10 @@ def run_indent_pass(
             result[ln] = comment.rewrite(lines, result, ln, stripped)
             continue
         comment.reset()
-        if stripped.startswith(_IFDEF_DIRECTIVE):
+        if stripped.startswith(style.conditional_directives):
             result[ln] = stripped
             continue
-        if stripped.startswith("`define"):
+        if stripped.startswith(style.declared(("define",))):
             continue  # define 保留原缩进（preprocessor 还原含嵌套层级）
         prev = contexts[idx - 1] if idx > 0 else None
         target = _indent_target(ctx, prev, by_line, result, indent_width)

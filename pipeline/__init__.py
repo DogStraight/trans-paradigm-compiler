@@ -213,6 +213,10 @@ def format_generated(
         caps = formatter_entry()
         BoundaryScanner = caps["BoundaryScanner"]
         build_engine = caps["build_engine"]
+        # 文本层事实（注释标点/指令前缀）：语言包自己构造，管线只做"取→回传"，
+        # 不知道其中任何一条的语义（未提供 → 扫描器/引擎用本包默认）
+        build_text_style = caps.get("build_text_style")
+        style = build_text_style(rules_dir) if build_text_style else None
 
         # 先跑语言包声明的**前置文本遍**（按声明序），再扫描，避免 contexts 错位；
         # 引擎不知道这些遍在干什么（连名带序都由语言包给）——未声明 = 不跑
@@ -221,7 +225,7 @@ def format_generated(
             lines = pre_pass(lines)
         split_content = "\n".join(lines)
 
-        scanner = BoundaryScanner(rules, lexer)
+        scanner = BoundaryScanner(rules, lexer, style=style)
         contexts = scanner.scan(split_content)
         # 语法感知 wrap：复用管线已加载的 rule_selector/rules 建 parser（不重复
         # 初始化），wrap 对超宽行现场解析拿 AST 断点；失败回退文本启发式
@@ -235,7 +239,7 @@ def format_generated(
                 parser = None
         if parser is not None:
             parser.lexer = lexer  # wrap 的 AST 断点用它现场解析超宽行
-        engine = build_engine(parser=parser)
+        engine = build_engine(parser=parser, text_style=style)
         formatted = engine.run(lines, contexts)
         return "\n".join(l.rstrip() for l in formatted)
     except Exception as e:  # noqa: BLE001 — 增强 pass 失败不阻断管线

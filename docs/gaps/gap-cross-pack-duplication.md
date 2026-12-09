@@ -26,7 +26,7 @@
 |---|---|---|---|---|---|
 | D2 | 语言样式/页宽 | renderer `[style]` 单套 | renderer `[style]`（indent / line_width / max_inline）；formatter 与 ST003 共读 line_width | **已收敛**（两处死配置修复；indent/line_width 单一源；max_inline 独立） | — |
 | D3 | 整型常量表达式求值 | 引擎 `[condition]` + `condition.py` | 包内 3 套 Python 求值器 | 真重复（算法） | 高 |
-| D5 | 格式化的注释/指令拼写与输入契约 | renderer 声明驱动（`comment_syntax`） | formatter 硬编码 8+ 处；ifdef 家族生产不可达 | 真重复（两套输入契约） | 高·复现（D5b） |
+| D5 | 格式化的注释/指令拼写与输入契约 | renderer 声明驱动（`comment_syntax`） | **D5a 已收敛**（17 处 → `syntax.py` 单源）；D5b ifdef 家族生产不可达 | 真重复（两套输入契约，剩 D5b） | 高·复现（D5b） |
 | D6 | 空体宏调用往返 | 无策略（默认 splice） | `macro_policy` Python 策略 | 单套实现·不可复用 | 高·复现 |
 | D7 | 符号声明 | `c_symbol_collect` + parser `register` | 引擎 `symbol_declare`（scope 推断） | 半重复（两套词汇） | 中 |
 | D8 | 解析期作用域声明 | `peek = { scope = "analyzer" }`（2026-12-09 起） | `[X.parser.peek] scope="analyzer"` 单源 | **已收敛**（C 改用 peek；parser 侧 scope 手抄删除） | — |
@@ -61,14 +61,26 @@
 - **方向**：抽引擎"整型常量表达式求值"原语（声明算子/字面量 + 符号解析回调），C 的 `[condition]` 与 V 的算子声明同形，checks/elaboration 共用。
 
 ### D5. formatter 的注释/指令拼写与输入契约
-- **(a) 拼写**：formatter 硬编码 `//`、`/* */`、`` `ifdef`` 共 8+ 处（`.../formatter/boundary.py:812`、`passes/column_align.py:115`、
-  `passes/wrap.py:100`、`passes/inst_port.py:150`、`passes/ifdef.py:15`、`passes/indent.py:19` 等）；引擎唯一来源是
-  声明驱动的 `lexer/comment_syntax.py`，同插件 `boundary.py:422` 又按 token 协议推导——内部自相矛盾。
+- **(a) 拼写（已收敛，2026-12-09）**：原状 = formatter 硬编码 `//`、`/* */`、`` `ifdef`` 共 17 处
+  （`boundary.py` 2 处、`column_align.py` 6 处、`wrap.py`/`wrap_comments.py`/`inst_port.py`/
+  `ifdef.py`/`indent.py`/`ifdef_annotate.py`），而语言包已在 `[comment].pairs` 与
+  `[macro_recognition]` 声明同一批事实（引擎唯一读取点 = `lexer/comment_syntax.py` /
+  `preprocessor/macro_shape.py`），同插件 `boundary.py` 又按 token 协议推导——内部自相矛盾。
+  收敛 = 新增 `formatter/syntax.py::TextStyle`（唯一读取点）+ 能力键 `build_text_style`；
+  `format_source` / 管线 `format_generated` 按 `rules_dir` 注入，8 个 pass + 扫描器消费。
+  条件编译的**语义分组**留在 formatter（`directive` 只声明"哪些名字是指令"，无分组），
+  **前缀仍取声明**。判据（改前红）：临时包加行注释 `##` ⇒ `wrap_comments` 按 `## ` 折行；
+  临时包前缀换 `$` ⇒ `$ifdef` 是指令行、反引号行不是；静态门禁 formatter 不得写声明过的
+  文本字面量（改前 47 处/8 文件红）。
+  **未做（触发式）**：把条件分组也声明化（`[macro_recognition] conditional = [...]`）——
+  `directive` 只声明"哪些名字是指令"，加分组键会让声明面多一层；触发 = 第二门语言需要
+  formatter，或分组与声明漂移的真实现象出现。
 - **(b) 输入契约**：`tpc format` 顺序是 format → 指令行回插 → 注释/条件块还原（`pipeline/__init__.py:1028`），
   formatter 收到的是 marker 注释文本。2026-11-27 spy 实测：生产管线里 `passes/ifdef.py:63` 收到 **0 条指令行**，
   直调 `format_source(raw)`（仓内仅测试调用）收到 **3 条** ⇒ ifdef 家族在生产路径不可达，两套输入契约。
-- **定性**：世界 A/B 本身已接受（`renderer/renderer_architecture.md`「世界 A/B 原语不互通」），但代价落成了"两套拼写 + 两套输入契约"。
-- **方向**：formatter 接 `comment_syntax`/token 协议；明确 `format_source` 与管线入口只留一个契约，或加"ifdef pass 收到 ≥1 指令行"门禁。
+- **定性**：世界 A/B 本身已接受（`renderer/renderer_architecture.md`「世界 A/B 原语不互通」），但代价落成了"两套拼写 + 两套输入契约"；
+  拼写面已收敛（(a)），输入契约面仍两套（(b)）。
+- **方向**：剩余 = 明确 `format_source` 与管线入口只留一个契约，或加"ifdef pass 收到 ≥1 指令行"门禁（(b) 待决策）。
 
 ### D6. 空体宏调用往返
 - 唯一实现是 Verilog `grammar/verilog/plugins/macro_policy/_policy.py:22`（能力入口，按 rules_dir 隔离）；C 无该能力 → 默认 splice。

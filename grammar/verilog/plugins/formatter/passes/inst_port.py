@@ -26,6 +26,7 @@ import re
 from typing import Any
 
 from ..boundary import LineContext
+from ..syntax import TextStyle, default_text_style
 
 # 端口名：`.` + 标识符 + 可选 `(` 前空格（end 指向 `(`）
 _PORT_NAME_RE = re.compile(r"\.(\w[\w\[\]]*)\s*\(")
@@ -148,13 +149,12 @@ def _align_group(lines: list[str], group: list[int]) -> None:
         lines[idx] = " " * max_indent + name.ljust(max_name) + "(" + expr + ")" + term
 
 
-def _is_comment_line(line: str) -> bool:
-    """注释行（`//` 或 `/*` 起头，行内无端口）——对齐分组的透明行。"""
-    stripped = line.lstrip()
-    return stripped.startswith("//") or stripped.startswith("/*")
+def _is_comment_line(line: str, style: TextStyle) -> bool:
+    """注释行（声明的注释标记起头，行内无端口）——对齐分组的透明行。"""
+    return style.starts_comment(line.lstrip())
 
 
-def _align_contiguous_ports(lines: list[str]) -> None:
+def _align_contiguous_ports(lines: list[str], style: TextStyle) -> None:
     """连续端口行分组对齐（组间按非端口行分隔）。
 
     注释行（`//State` 等端口组间注释）视为透明：不打断端口连续组——
@@ -173,7 +173,7 @@ def _align_contiguous_ports(lines: list[str]) -> None:
                 if _is_port_line(lines[j]):
                     group.append(j)
                     j += 1
-                elif _is_comment_line(lines[j]):
+                elif _is_comment_line(lines[j], style):
                     # 注释行透明：跳过，不打断组（也不入组参与对齐）
                     j += 1
                 else:
@@ -203,7 +203,12 @@ def _emit_line_with_ctx(
         new_ctxs.extend([ctx] * len(segs))
 
 
-def run_inst_port_align(lines: list[str], contexts: list[LineContext], parser: Any = None) -> list[str]:
+def run_inst_port_align(
+    lines: list[str],
+    contexts: list[LineContext],
+    parser: Any = None,
+    style: TextStyle | None = None,
+) -> list[str]:
     """拆单行多端口 + 连续端口行对齐。
 
     拆行时同步 contexts：每段派生复制源行 ctx（line_number 保持源行号，
@@ -213,7 +218,10 @@ def run_inst_port_align(lines: list[str], contexts: list[LineContext], parser: A
     parser：可选，语法感知（AST 辅助）——跨行端口（concat 多行展开等）
     的表达式范围由实例块解析的端口 span 确定，跨行端口参与 name 列对齐、
     expr 保留原文。未传入则跨行端口首行保守跳过（不参与对齐）。
+
+    style：注释标记（未传 → 本包声明，见 `syntax.py`）。
     """
+    style = style or default_text_style()
     result: list[str] = []
     new_ctxs: list[LineContext] = []
     for i, line in enumerate(lines):
@@ -227,16 +235,16 @@ def run_inst_port_align(lines: list[str], contexts: list[LineContext], parser: A
     if new_ctxs:
         contexts[:] = new_ctxs
     if parser is not None:
-        _align_with_ast(result, parser)
+        _align_with_ast(result, parser, style)
     else:
-        _align_contiguous_ports(result)
+        _align_contiguous_ports(result, style)
     return result
 
 
 # ── AST 辅助（parser 注入）────────────────────────────────
 
 
-def _iter_port_groups_ast(lines: list[str]):
+def _iter_port_groups_ast(lines: list[str], style: TextStyle):
     """扫描端口组（AST 路径）：`.name(` 起始的连续行，跨行端口首行也入组，
     其续行（未闭合端口 expr 的后续片段，可多行）透明跳过。
     yield (start, end) [start, end) 端口行索引区间（end 为组后第一行）。"""
@@ -254,12 +262,13 @@ def _iter_port_groups_ast(lines: list[str]):
                 elif _is_unclosed_port_line(lines[j]):
                     in_unclosed = True
                     j += 1
-                elif _is_comment_line(lines[j]):
+                elif _is_comment_line(lines[j], style):
                     j += 1  # 注释行透明（与文本路径同语义）
                 elif (
                     in_unclosed
                     and lines[j].strip()
-                    and not lines[j].lstrip().startswith((".", "`"))
+                    and not lines[j].lstrip().startswith(".")
+                    and not style.starts_directive(lines[j].lstrip())
                 ):
                     # 未闭合端口续行（expr 后续片段，可多行链），组内透明
                     j += 1
@@ -271,7 +280,9 @@ def _iter_port_groups_ast(lines: list[str]):
             i += 1
 
 
-def _find_instance_head(lines: list[str], g_start: int) -> int | None:
+def _find_instance_head(
+    lines: list[str], g_start: int, style: TextStyle
+) -> int | None:
     """向上找实例头行：组前最近的非空非注释行，行尾 `(` 且非 `.name(` 形态。
 
     中途碰到普通行（非注释/非空）→ 组前不是实例头，返回 None。
@@ -281,7 +292,7 @@ def _find_instance_head(lines: list[str], g_start: int) -> int | None:
         s = lines[i].rstrip()
         if s.endswith("(") and not _PORT_NAME_RE.search(s):
             return i
-        if s.strip() and not _is_comment_line(s):
+        if s.strip() and not _is_comment_line(s, style):
             return None
         i -= 1
     return None
@@ -310,14 +321,16 @@ def _find_instance_tail(lines: list[str], head: int) -> int | None:
     return None
 
 
-def _find_instance_block(lines: list[str], g_start: int, g_end: int):
+def _find_instance_block(
+    lines: list[str], g_start: int, g_end: int, style: TextStyle
+):
     """从端口组向上找实例头行（行尾 `(` 且非 `.name(` 形态），向下按括号
     深度找 `);` 尾行（跨行端口表达式内的 `)` 不误判为实例尾）。
 
     Returns: (head_idx, tail_idx) 或 None（找不到完整块）。
     """
     del g_end  # 尾行由括号深度扫描定位，g_end 仅作签名兼容（组区间上界）
-    head = _find_instance_head(lines, g_start)
+    head = _find_instance_head(lines, g_start, style)
     if head is None:
         return None
     tail = _find_instance_tail(lines, head)
@@ -450,12 +463,12 @@ def _align_group_ast(lines: list[str], group: list[int], spans: dict[int, tuple[
     del spans  # 对齐用行级判定即可；spans 保留给未来 expr 列宽精确化
 
 
-def _align_with_ast(lines: list[str], parser: Any) -> None:
+def _align_with_ast(lines: list[str], parser: Any, style: TextStyle) -> None:
     """AST 辅助对齐主流程：对每个端口组定位实例块、解析拿 span，成功则
     用 AST 判定跨行端口（参与 name 列对齐）；失败回退文本路径（保守）。"""
-    for g_start, g_end in _iter_port_groups_ast(lines):
+    for g_start, g_end in _iter_port_groups_ast(lines, style):
         group = list(range(g_start, g_end))
-        block = _find_instance_block(lines, g_start, g_end)
+        block = _find_instance_block(lines, g_start, g_end, style)
         if block is None:
             # 无实例头/尾 → 文本路径（未闭合行已被 _match_port 排除）
             _align_group(lines, [i for i in group if _is_port_line(lines[i])])

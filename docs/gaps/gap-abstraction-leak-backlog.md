@@ -16,9 +16,8 @@
 
 | 轮次 | ID | 项 | 决策? | 详情唯一来源 |
 |---|---|---|---|---|
-| R2 | D5a | formatter 注释/指令拼写接 `comment_syntax`/token 协议（约 17 处） | 否 | 同档 D5(a) |
-| R3 | D7 | C 符号路径：parser `register` 3 条 vs analyzer `name_path` 1 条 | **是**（哪边 canonical / 是否只加门禁） | 同档 D7 |
-| R4 | D5b | formatter 输入契约：ifdef 家族生产不可达 | **是**（保留哪个契约） | 同档 D5(b) |
+| R2 | D7 | C 符号路径：parser `register` 3 条 vs analyzer `name_path` 1 条 | **是**（哪边 canonical / 是否只加门禁） | 同档 D7 |
+| R3 | D5b | formatter 输入契约：ifdef 家族生产不可达 | **是**（保留哪个契约） | 同档 D5(b) |
 
 ## B. 能力内，但要一个设计/触发决定（不排固定轮次）
 

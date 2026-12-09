@@ -22,6 +22,8 @@ from lexer import Lexer
 from core.define import GrammarRule
 from core.token_protocol import KEYWORD_PREFIX, SYMBOL_PREFIX, macro_type, split_token_types
 
+from .syntax import TextStyle, default_text_style
+
 # ── _BlockTokenMap ──
 
 
@@ -593,8 +595,12 @@ class BoundaryScanner:
     )
     _COMMENT_LINE = frozenset({"comment"})
 
-    def __init__(self, rules: dict, lexer: Lexer):
+    def __init__(
+        self, rules: dict, lexer: Lexer, style: TextStyle | None = None
+    ):
         self.lexer = lexer
+        # 文本层事实（注释标点 / 指令前缀）：未显式传 → 本包声明（见 syntax.py）
+        self.style = style or default_text_style()
         self.token_map = build_block_tokens(rules)
         self.openers = self.token_map.openers
         self.closers = self.token_map.closers
@@ -800,22 +806,18 @@ class BoundaryScanner:
 
         纯指令（`define/`include/`ifdef 等）无括号；宏调用语句（`LUI: $display(...)`
         或 `debug(...)`）含 `(`，是语句形态非指令，wrap 可折其参数。
+        前缀取自语言包声明（`[macro_recognition].shape`），不写字面量。
         """
         return (
             bool(line_buf)
-            and line_buf[0].lstrip().startswith("`")
+            and self.style.starts_directive(line_buf[0].lstrip())
             and "(" not in "".join(line_buf)
         )
 
     def _is_pure_comment_line(self, pending_line_comment: bool, line_buf: list[str]) -> bool:
-        """纯注释行（已标记行注释，或行首是 `//`/`/*`/`*/`）。"""
+        """纯注释行（已标记行注释，或行首是声明的注释标记）。"""
         return pending_line_comment or (
-            bool(line_buf)
-            and (
-                line_buf[0].lstrip().startswith("//")
-                or line_buf[0].lstrip().startswith("/*")
-                or line_buf[0].lstrip().startswith("*/")
-            )
+            bool(line_buf) and self.style.starts_comment(line_buf[0].lstrip())
         )
 
     def _is_decl_line(self, state: "_ScanState") -> bool:

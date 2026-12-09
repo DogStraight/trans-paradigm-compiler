@@ -16,6 +16,7 @@ from typing import Any
 
 from ..boundary import LineContext
 from ..grouping import group_by_scope, compute_column_widths
+from ..syntax import TextStyle, default_text_style
 
 
 # 纯数字位宽 `[msb:lsb]`（高位数字右对齐用；含表达式/参数如 `[WIDTH-1:0]` 不匹配）
@@ -72,13 +73,14 @@ class _TokenScan:
     具体理由随方法走（都是真实语料踩出来的）。
     """
 
-    __slots__ = ("tokens", "buf", "in_bracket", "in_string")
+    __slots__ = ("tokens", "buf", "in_bracket", "in_string", "style")
 
-    def __init__(self) -> None:
+    def __init__(self, style: TextStyle) -> None:
         self.tokens: list[str] = []
         self.buf: list[str] = []
         self.in_bracket = 0
         self.in_string = False
+        self.style = style
 
     def flush(self) -> None:
         """把缓冲并成一个 token（缓冲空则无操作）。"""
@@ -113,10 +115,17 @@ class _TokenScan:
         return i + 1
 
     def _feed_comment(self, text: str, i: int) -> int | None:
-        """`//` 行注释 / `/*` 块注释整段成 token；不是注释起始 → None。"""
-        if text.startswith("//", i):
+        """行注释 / 块注释整段成 token；不是注释起始 → None。
+
+        标点取自 `style`（语言包 `[comment]` 声明），不写字面量。
+        """
+        if self.style.line_starts and text.startswith(self.style.line_starts, i):
             return self._feed_line_comment(text, i)
-        if text.startswith("/*", i):
+        if (
+            self.style.block_open
+            and self.style.block_close
+            and text.startswith(self.style.block_open, i)
+        ):
             return self._feed_block_comment(text, i)
         return None
 
@@ -132,10 +141,13 @@ class _TokenScan:
         return len(text)
 
     def _feed_block_comment(self, text: str, i: int) -> int:
-        """块注释整段成单个 token（到本行内 `*/` 为止）；未闭合则到行尾。"""
+        """块注释整段成单个 token（到本行内闭定界符为止）；未闭合则到行尾。"""
         self.flush()
-        end = text.find("*/", i + 2)
-        end = len(text) if end < 0 else end + 2
+        assert self.style.block_open is not None  # _feed_comment 已保证
+        assert self.style.block_close is not None
+        close = self.style.block_close
+        end = text.find(close, i + len(self.style.block_open))
+        end = len(text) if end < 0 else end + len(close)
         self.tokens.append(text[i:end])
         return end
 
@@ -181,13 +193,13 @@ class _TokenScan:
         return i + 1
 
 
-def _tokenize_bracket_aware(line: str) -> list[str]:
+def _tokenize_bracket_aware(line: str, style: TextStyle) -> list[str]:
     """行 → token 列表（首元素是缩进）；切分规则见 `_TokenScan`。"""
     stripped = line.lstrip()
     indent = line[: len(line) - len(stripped)]
     if not stripped:
         return []
-    scan = _TokenScan()
+    scan = _TokenScan(style)
     i = 0
     while i < len(stripped):
         i = scan.feed(stripped, i)
@@ -202,9 +214,9 @@ def _is_ident(tok: str) -> bool:
     return tok[0].isalpha() or tok[0] == "_"
 
 
-def _is_comment_token(tok: str) -> bool:
-    """注释 token（`//` 行注释 / `/*` 块注释整段，见 _tokenize_bracket_aware）。"""
-    return tok.startswith("//") or tok.startswith("/*")
+def _is_comment_token(tok: str, style: TextStyle) -> bool:
+    """注释 token（行注释 / 块注释整段，标点由 `style` 声明）。"""
+    return style.is_comment_token(tok)
 
 
 def _is_multidecl(rest: list[str]) -> bool:
@@ -316,7 +328,7 @@ def _parse_decl_parts(rest: list[str]) -> tuple[str, str, str, str] | None:
     return opt_type, opt_range, name, init
 
 
-def _extract_semantic(tokens: list[str]) -> list[str] | None:
+def _extract_semantic(tokens: list[str], style: TextStyle) -> list[str] | None:
     """从 token 列表提取语义列（单声明）。
 
     Returns: [indent, first, opt_type, opt_range, name, opt_array_range, opt_init]
@@ -333,7 +345,9 @@ def _extract_semantic(tokens: list[str]) -> list[str] | None:
     # 注释行跳过（防 `// comment` 被当声明）；含注释 token 的行同样跳过——
     # 尾注（`reg x;  // c`）不是声明单元，参与列解析会把注释词当标识符/丢 `;`
     # （与 _extract_semantic_multi 的尾注保护同约定：保留原文不重排，2026-09-17）。
-    if first.startswith("//") or any(_is_comment_token(t) for t in rest):
+    if _is_comment_token(first, style) or any(
+        _is_comment_token(t, style) for t in rest
+    ):
         return None
 
     # 结尾终结符（,;）独立保存，_join_semantic 重组时加回（防丢）
@@ -370,7 +384,7 @@ def _split_multi_units(rest: list[str]) -> list[list[str]]:
     return units
 
 
-def _has_comment_token(units: list[list[str]]) -> bool:
+def _has_comment_token(units: list[list[str]], style: TextStyle) -> bool:
     """任一单元含注释 token → 整行跳过。
 
     尾注注释保护：`input clk, // 行内注释` / `reg a, /* c */ b;` 的注释不是
@@ -379,7 +393,7 @@ def _has_comment_token(units: list[list[str]]) -> bool:
     """
     for u in units:
         for t in u:
-            if _is_comment_token(t):
+            if _is_comment_token(t, style):
                 return True
     return False
 
@@ -420,7 +434,9 @@ def _unit_cols(
     ]
 
 
-def _extract_semantic_multi(tokens: list[str]) -> list[list[str]] | None:
+def _extract_semantic_multi(
+    tokens: list[str], style: TextStyle
+) -> list[list[str]] | None:
     """提取一行的全部语义单元（P1.5 多声明品类对齐）。
 
     单声明 → [单组]（等价 _extract_semantic）；多声明 → 每声明一组。
@@ -435,11 +451,11 @@ def _extract_semantic_multi(tokens: list[str]) -> list[list[str]] | None:
     first = tokens[1]
     rest = list(tokens[2:])
 
-    if first.startswith("//"):
+    if _is_comment_token(first, style):
         return None
 
     if not _is_multidecl(rest):
-        single = _extract_semantic(tokens)
+        single = _extract_semantic(tokens, style)
         return [single] if single is not None else None
 
     term = ""
@@ -447,7 +463,7 @@ def _extract_semantic_multi(tokens: list[str]) -> list[list[str]] | None:
         term = rest.pop() + term
 
     units = _split_multi_units(rest)
-    if _has_comment_token(units):
+    if _has_comment_token(units, style):
         return None
 
     out: list[list[str]] = []
@@ -507,7 +523,10 @@ def run_category_pass(
     lines: list[str],
     contexts: list[LineContext],
     cfg: dict,
+    style: TextStyle | None = None,
 ) -> list[str]:
+    """品类列对齐；style 提供注释标点（未传 → 本包声明）。"""
+    style = style or default_text_style()
     match_fn = _build_matcher(cfg.get("matcher", {}))
     if match_fn is None:
         return list(lines)
@@ -523,7 +542,7 @@ def run_category_pass(
         valid: list[int] = []
         for idx in group:
             units = _extract_semantic_multi(
-                _tokenize_bracket_aware(result[idx])
+                _tokenize_bracket_aware(result[idx], style), style
             )
             if units:
                 row_groups.append(units)

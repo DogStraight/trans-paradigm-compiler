@@ -33,7 +33,8 @@ parse 23–39%，见 `docs/gaps/gap-semantic-performance.md`）。历史见 CHAN
 每块判据（"改前红"）与止损在锚档；开工顺序 = 1 → 2/3 → 4 → 5/6 → 7 → 8 → 10（收口前必修）→ 9。
 gap 纳入/不纳入逐条见 gap 档「Gap 纳入调查」；parser 解析回溯余量不纳入（0.1.6 候选，块 1 先量化）；
 T4 跨包重复轴见 `gap-cross-pack-duplication.md`（D1 ✅ → 块 10；D2 ✅（两处死配置 +
-indent/line_width 单一源）、D9 ✅；其余 D3/D5–D8/D10 → 0.1.6）。
+indent/line_width 单一源）、D8 ✅（C 改用 peek）、D9 ✅、D5(a) ✅（formatter 文本层单源）；
+其余 D3/D5(b)/D6/D7/D10 → 0.1.6）。
 
 ## 接手顺序（resume，固定五步）
 1. 本档「分界线 + 刻度 + 下一轮入口」→ 2. 开着的 `TODO.md`/`ROADMAP.md`（只做已登记项）→
@@ -41,17 +42,14 @@ indent/line_width 单一源）、D9 ✅；其余 D3/D5–D8/D10 → 0.1.6）。
 （先判「算不算要改」，别把接受项当 bug）→ 5. `pytest -m smoke`（~12s），再按影响面选测试档。
 ## 下一轮入口（每轮替换，不追加）
 
-- **意图**：2026-12 调研四件 + README demo（含动图）均已收口。下一轮：按
-  `policy/release-checklist.md` 做 0.1.5 收口（证据 + 排练 + 发布前文档同步）。
-- **待验证假设**：类门禁只覆盖**字面量键**（f-string/变量拼接的动态键不在静态面，
-  由运行时路径兜底）；`max_inline`（Doc IR 预算）与 `line_width`（硬折行）是不同真相，
-  不合并（已落地为 `renderer.style` 的两个独立键）。块 4 热缓存上限 POC 已验证
-  （生产化仍缺失效键/只读 AST 契约/编辑路径）；atom 候选索引 R2 留 0.1.6；全量
-  packrat/失败记忆化经评审否掉。
-- **台账**：0.1.4 已发布；0.1.5 块 1/3/6/10 ✅、块 2 主体 ✅（L1 拆出）；A 类 4 项 ✅；
-  调研四件 3.1 ✅、3.2 ✅、3.3 ✅、3.4 ✅；
-  T4-D9 ✅、D2 ✅；声明-消费脱节 ✅（字面量面）、知识层 ✅（MODEL_INDEX）；
-  README demo 门禁 + 动图 ✅；块 4/5/7/8/9 待开工。
+- **意图**：按 `docs/gaps/gap-abstraction-leak-backlog.md`（锁定队列，一轮一项）继续。
+  下一轮 **R2 = D7**（C 符号路径：parser `register` 3 条 vs analyzer `name_path` 1 条）——
+  **需作者拍板**（哪边 canonical / 只加一致性门禁）；拍板前先给问题/位置/现象/方向。
+- **待验证假设**：formatter 文本层事实已单源（`syntax.py::TextStyle`，D5a ✅）；条件编译的
+  **语义分组**留在插件（声明面只给"哪些名字是指令"，无分组），触发式再声明化。
+  D5b（ifdef 输入契约在生产不可达）仍未决策。
+- **已知要更正的结论**：D5 台账原写"硬编码 8+ 处"——实测 **17 处 / 47 个常量 / 8 个文件**；
+  D8 后 T3 #3 的 peek 观察仍成立（V 的 peek 无 AST 承重）。
 
 ## 估算依据（对照锚，可复核）
 

@@ -113,6 +113,22 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `pyright --project pyrightconfig.strict.json` → 全仓 **0 errors / 0 warnings**（改动文件单独跑同为 0）。
 
 ### Fixed
+- **formatter 文本层接声明单源（T4-D5a 收口，2026-12-09）**：formatter 按行判断注释/指令，
+  却把 Verilog 拼写写死在 **8 个文件 17 处**（`//`、`/* */`、`` `ifdef `` 等 47 个字符串
+  常量），而语言包已在 `[comment].pairs` 与 `[macro_recognition]` 声明同一批事实（引擎
+  唯一读取点 = `lexer/comment_syntax.py` / `preprocessor/macro_shape.py`）——声明改了
+  formatter 不跟随。修法 = 新增 `formatter/syntax.py::TextStyle`（注释标点 + 指令前缀/名字
+  的唯一读取点）与能力键 `build_text_style`；`format_source` 与管线 `format_generated`
+  按实际 `rules_dir` 注入，boundary + 8 个 pass 消费（`wrap` 的块注释内部段改用 ctx 的
+  `is_comment_cont`，不靠行首 `*` 猜）。条件编译的**语义分组**留在插件（`directive` 只
+  声明"哪些名字是指令"，无分组），**前缀仍取声明**。**判据（改前红）**：临时包加行注释
+  `##` ⇒ `wrap_comments` 按 `## ` 折行（旧实现只认 `//`）；临时包前缀换 `$` ⇒
+  `$ifdef` 是指令行、反引号行不是（旧实现相反）；静态门禁 formatter 代码不得出现声明过的
+  文本字面量（改前 47 处/8 文件红 → 改后 0），并登记不变量
+  `INV-TEXT-SPELLING-SINGLE-SOURCE`（锚到该门禁）。**验证**：全量 `pytest tests`
+  **4711 passed / 7 skipped**；A/B verilog CLI 产物 **0/144**；`feature_sites compare`
+  无散点增长；`pyright` 改动文件 0 errors；`check_hardcode`/`check_doc_refs`/
+  `check_doc_symbols`/`check_invariants` 全绿。
 - **C parser 作用域改用 peek 单源（T4-D8 收口，2026-12-09）**：`[CompoundStmt.parser]` /
   `[FuncDef.parser]` 手抄的 `scope` 改为 `peek = { scope = "analyzer" }`，删除 parser
   侧重复声明；两包 parser 作用域帧都从 analyzer 单源拷贝。判据：C + parser

@@ -17,6 +17,7 @@ from typing import Any
 from .engine import FormatterEngine
 from .passes.ifdef_annotate import run_ifdef_annotate
 from .passes.wrap_comments import run_wrap_comments
+from .syntax import TextStyle, default_text_style, load_text_style
 
 
 # ── 默认品类配置 ──
@@ -86,30 +87,35 @@ def _load_categories_from_config() -> list[dict] | None:
 def build_engine(
     categories: list[dict[str, Any]] | None = None,
     parser: Any = None,
+    text_style: TextStyle | None = None,
 ) -> FormatterEngine:
     """从配置构建格式化引擎。
 
     parser：可选，语法感知 wrap 用——对超宽行现场解析拿 AST 断点
     （ConcatExpr 逗号/调用参数逗号/位选择内部可断不可断，全由 AST 结构
     推导，无硬编码）。未传入则 wrap 回退文本括号启发式。
+
+    text_style：文本层事实（注释标点 + 指令前缀/名字，见 `syntax.py`）。未传 →
+    本包声明（`default_text_style`）；生产路径总是按实际 rules_dir 注入。
     """
+    text_style = text_style or default_text_style()
     from .engine import FormatterEngine, FormatterPass
     from .passes.indent import run_indent_pass
     from .passes.ifdef import run_ifdef_pass
     from .passes.inst_port import run_inst_port_align
     from .style import load_style
 
-    style = load_style()  # indent_width（配置驱动）
-    iw = style.get("indent_width", 4)
-    mw = style.get("max_line_width", 100)
+    layout = load_style()  # 布局参数（缩进/行宽，配置驱动）
+    iw = layout.get("indent_width", 4)
+    mw = layout.get("max_line_width", 100)
 
-    engine = FormatterEngine()
+    engine = FormatterEngine(style=text_style)
     # 缩进重排 pass（最前：先定缩进，品类/端口对齐再基于新缩进重组行）
     engine.register(FormatterPass(
         name="indent",
         kind="handler",
         handler=lambda lines, ctxs: run_indent_pass(
-            lines, ctxs, indent_width=iw
+            lines, ctxs, indent_width=iw, style=text_style
         ),
     ))
     # 条件编译块内容缩进 pass（紧跟单语句头的 ifdef 块内容继承悬挂）
@@ -117,7 +123,7 @@ def build_engine(
         name="ifdef",
         kind="handler",
         handler=lambda lines, ctxs: run_ifdef_pass(
-            lines, ctxs, indent_width=iw
+            lines, ctxs, indent_width=iw, style=text_style
         ),
     ))
     # 条件编译指令注释标注 pass（`` `else/`endif `` 补配对宏名，VeriGood 借鉴）
@@ -133,7 +139,7 @@ def build_engine(
         engine.register(FormatterPass(
             name="ifdef_annotate",
             kind="handler",
-            handler=lambda lines, _: run_ifdef_annotate(lines),
+            handler=lambda lines, _: run_ifdef_annotate(lines, style=text_style),
         ))
     if categories is None:
         # 品类定义外部化到语言包 tpc.toml（配置驱动）；未加载时 fallback 默认
@@ -158,7 +164,9 @@ def build_engine(
     engine.register(FormatterPass(
         name="inst_port",
         kind="handler",
-        handler=lambda lines, ctxs: run_inst_port_align(lines, ctxs, parser=parser),
+        handler=lambda lines, ctxs: run_inst_port_align(
+            lines, ctxs, parser=parser, style=text_style
+        ),
     ))
     # 宽度控制折行 pass（最后：拆行改变行数，后续无依赖它的 pass；
     # 续行缩进由 wrap 自己管理——indent 的 contexts 对拆出的新行无效）
@@ -167,7 +175,8 @@ def build_engine(
         name="wrap",
         kind="handler",
         handler=lambda lines, ctxs: run_wrap_pass(
-            lines, ctxs, max_width=mw, indent_width=iw, parser=parser
+            lines, ctxs, max_width=mw, indent_width=iw, parser=parser,
+            style=text_style,
         ),
         # 量化拒绝准则（ADR-0006 阶段 4b）：无超宽行 → 跳过折行遍
         criterion={"max_width": mw},
@@ -186,7 +195,9 @@ def build_engine(
         engine.register(FormatterPass(
             name="wrap_comments",
             kind="comment",
-            handler=lambda lines, _: run_wrap_comments(lines, max_width=mw),
+            handler=lambda lines, _: run_wrap_comments(
+                lines, max_width=mw, style=text_style
+            ),
             criterion={"max_width": mw},
         ))
     return engine
@@ -304,11 +315,13 @@ def format_source(source: str, rules_dir: str, categories: list[dict] | None = N
     lines = split_inst_tail_lines(lines)
     split_source = "\n".join(lines)
 
+    # 文本层事实按本次 rules_dir 读取（临时包改声明 → formatter 跟随）
+    style = load_text_style(rules_dir)
     from .boundary import BoundaryScanner
-    scanner = BoundaryScanner(rules, lexer)
+    scanner = BoundaryScanner(rules, lexer, style=style)
     contexts = scanner.scan(split_source)
 
-    engine = build_engine(categories)
+    engine = build_engine(categories, text_style=style)
     formatted = engine.run(lines, contexts)
     # 清理行尾尾随空格（对齐产生的冗余；ref 0 行尾随）
     return "\n".join(l.rstrip() for l in formatted)

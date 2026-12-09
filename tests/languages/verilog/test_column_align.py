@@ -22,6 +22,10 @@ from grammar.verilog.plugins.formatter.passes.column_align import (
     _extract_semantic_multi,
     _is_multidecl,
 )
+from grammar.verilog.plugins.formatter.syntax import load_text_style
+
+# 文本层事实（注释标点）：直调 tokenizer 时显式注入（生产路径由引擎注入）
+_STYLE = load_text_style(DEFAULT_RULES_DIR)
 
 # 漂移形态：逗号后 2+ 空格接标识符（正确重组 = `, ` 单空格）
 _DRIFT_RE = re.compile(r",\s{2,}[A-Za-z_$][\w$]*\s*[,;]")
@@ -33,14 +37,14 @@ def _fmt(src: str) -> str:
 
 def _extract(line: str):
     """行文本 → 语义列。"""
-    toks = _tokenize_bracket_aware(line)
-    return _extract_semantic(toks)
+    toks = _tokenize_bracket_aware(line, _STYLE)
+    return _extract_semantic(toks, _STYLE)
 
 
 def _extract_multi(line: str):
     """行文本 → 多语义单元（多声明拆多单元）。"""
-    toks = _tokenize_bracket_aware(line)
-    return _extract_semantic_multi(toks)
+    toks = _tokenize_bracket_aware(line, _STYLE)
+    return _extract_semantic_multi(toks, _STYLE)
 
 
 # ── 数据破坏回归：带空格数字 init 不得丢 name ──
@@ -356,18 +360,18 @@ def test_is_multidecl():
 
 def test_line_comment_is_single_token():
     """行注释整段成一个 token（旧实现按空白切成 `'//', '32-bit', ...`）。"""
-    toks = _tokenize_bracket_aware("    reg [31:0] IFPC;   // 32-bit program counter IF state")
+    toks = _tokenize_bracket_aware("    reg [31:0] IFPC;   // 32-bit program counter IF state", _STYLE)
     assert toks[-1] == "// 32-bit program counter IF state", toks
 
 
 def test_block_comment_is_single_token():
-    toks = _tokenize_bracket_aware("    reg [7:0] A; /* block comment */")
+    toks = _tokenize_bracket_aware("    reg [7:0] A; /* block comment */", _STYLE)
     assert toks[-1] == "/* block comment */", toks
 
 
 def test_string_literal_not_split():
     """字符串内的 `//` 不是注释起点，整串成一个 token（本插件无 lexer 对齐）。"""
-    toks = _tokenize_bracket_aware('    initial $display("a // b, c");')
+    toks = _tokenize_bracket_aware('    initial $display("a // b, c");', _STYLE)
     assert '"a // b, c"' in toks, toks
 
 

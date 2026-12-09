@@ -19,6 +19,7 @@ from enum import Enum
 from typing import Callable
 
 from .boundary import LineContext
+from .syntax import TextStyle, default_text_style
 
 
 class PassKind(str, Enum):
@@ -62,8 +63,14 @@ class FormatterPass:
 
 
 class FormatterEngine:
-    def __init__(self, passes: list[FormatterPass] | None = None):
+    def __init__(
+        self,
+        passes: list[FormatterPass] | None = None,
+        style: TextStyle | None = None,
+    ):
         self._passes: list[FormatterPass] = passes or []
+        # 品类对齐遍（column_align）的注释切分要同一份文本层事实
+        self.style = style or default_text_style()
 
     def register(self, p: FormatterPass) -> None:
         self._passes.append(p)
@@ -82,7 +89,9 @@ class FormatterEngine:
             if p.handler:
                 result = p.handler(result, ctxs)
             elif p.kind == "category" and p.category_cfg:
-                result = _run_category_pass(result, ctxs, p.category_cfg)
+                result = _run_category_pass(
+                    result, ctxs, p.category_cfg, self.style
+                )
             # 带结构行兜底（ADR-0006 阶段 3）：pass 拆行改变行数但漏同步
             # contexts（如未来新增的 handler pass）时，按就近行派生补齐，
             # 杜绝"行号漂移"（后续 pass 按 index 取 contexts 不再错位）。
@@ -134,6 +143,6 @@ def _resync_contexts(
     return out
 
 
-def _run_category_pass(lines, contexts, cfg):
+def _run_category_pass(lines, contexts, cfg, style):
     from .passes.column_align import run_category_pass as _run
-    return _run(lines, contexts, cfg)
+    return _run(lines, contexts, cfg, style)
