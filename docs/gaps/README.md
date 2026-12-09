@@ -74,3 +74,4 @@
 | `gap-unit-graph.md` | unit graph 内置化（块 5 已实现：多入口多根森林 + `check` 多入参 + `--json` 图出口；边 kind = 语言包词汇（`[[unit_graph.edges]]`，能力 `unit_graph.edges.v2`）；P2 自动推 roots 留档） |
 | `gap-incremental-parse.md` | 增量解析（块 7 P1 最小前置：同文件**单顶层单元**重解析 + 保守回退 + 编辑器接口；跨文件语义传播/常驻 watch 归 v0.2 P3.4） |
 | `gap-feature-scatter.md` | 功能散点与上游契约耦合（一处功能 N 处登记；P-A/P-B/P-C + 步 2 收敛目标与接受边界） |
+| `gap-abstraction-leak-backlog.md` | 抽象泄露未完成名单（锁定 2026-12-09；一轮一项；决策项先给上下文再讨论） |
