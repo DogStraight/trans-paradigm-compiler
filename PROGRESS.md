@@ -33,8 +33,8 @@ parse 23–39%，见 `docs/gaps/gap-semantic-performance.md`）。历史见 CHAN
 每块判据（"改前红"）与止损在锚档；开工顺序 = 1 → 2/3 → 4 → 5/6 → 7 → 8 → 10（收口前必修）→ 9。
 gap 纳入/不纳入逐条见 gap 档「Gap 纳入调查」；parser 解析回溯余量不纳入（0.1.6 候选，块 1 先量化）；
 T4 跨包重复轴见 `gap-cross-pack-duplication.md`（D1 ✅ → 块 10；D2 ✅（两处死配置 +
-indent/line_width 单一源）、D8 ✅（C 改用 peek）、D9 ✅、D5(a) ✅（formatter 文本层单源）；
-其余 D3/D5(b)/D6/D7/D10 → 0.1.6）。
+indent/line_width 单一源）、D8 ✅（C 改用 peek）、D9 ✅、D5(a) ✅（formatter 文本层单源）、
+D7 路径面 ✅（C 符号取名路径对齐 + 门禁；残余触发式）；其余 D3/D5(b)/D6/D10 → 0.1.6）。
 
 ## 接手顺序（resume，固定五步）
 1. 本档「分界线 + 刻度 + 下一轮入口」→ 2. 开着的 `TODO.md`/`ROADMAP.md`（只做已登记项）→
@@ -43,13 +43,14 @@ indent/line_width 单一源）、D8 ✅（C 改用 peek）、D9 ✅、D5(a) ✅�
 ## 下一轮入口（每轮替换，不追加）
 
 - **意图**：按 `docs/gaps/gap-abstraction-leak-backlog.md`（锁定队列，一轮一项）继续。
-  下一轮 **R2 = D7**（C 符号路径：parser `register` 3 条 vs analyzer `name_path` 1 条）——
-  **需作者拍板**（哪边 canonical / 只加一致性门禁）；拍板前先给问题/位置/现象/方向。
+  下一轮 **R2 = D5b**（formatter 输入契约：ifdef 家族在生产线不可达）——**需作者拍板**
+  （保留 `format_source` 直吃原文，还是管线 marker 契约 + 门禁）；拍板前先给上下文。
 - **待验证假设**：formatter 文本层事实已单源（`syntax.py::TextStyle`，D5a ✅）；条件编译的
   **语义分组**留在插件（声明面只给"哪些名字是指令"，无分组），触发式再声明化。
-  D5b（ifdef 输入契约在生产不可达）仍未决策。
+  C 符号取名路径两处已对齐（D7 A 路径 ✅），残余 = 自建语义 API vs 引擎原语（触发式）。
 - **已知要更正的结论**：D5 台账原写"硬编码 8+ 处"——实测 **17 处 / 47 个常量 / 8 个文件**；
-  D8 后 T3 #3 的 peek 观察仍成立（V 的 peek 无 AST 承重）。
+  D7 台账原写"路径列表已不一致"——实测**两处站点漂移**（Declaration 3 vs 1、ParamDecl 4 vs 2），
+  且 analyzer 把 `typedef int (*fp)(int)` 归成 `function`（判定序与解析期相反）。
 
 ## 估算依据（对照锚，可复核）
 

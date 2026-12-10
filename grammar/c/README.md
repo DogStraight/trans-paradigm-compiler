@@ -280,7 +280,9 @@ _api.declaration_view(at)                  # **声明位置派生视图**（见�
 
 ⚠ `ProjectChecker.check()` 的公开结果不含 `extra`（刻意的结果面收窄）——需要产物时直接
 用 `AnalysisTraversal`（上例）。判据：`tests/languages/c/test_c_symbol_collection.py`
-（正/负/声明顺序/作用域遮蔽/分期/只增不改六条，另附缺陷态变红证明见 `CHANGELOG`）。
+（正/负/声明顺序/作用域遮蔽/分期/只增不改六条，另附缺陷态变红证明见 `CHANGELOG`）；
+**取名路径两处一致**（`[Rule.parser].register` vs `c_symbol_collect` 的列表）与嵌套
+声明符形态由 `tests/languages/c/test_c_symbol_name_paths.py` 门禁（T4-D7）。
 
 **「声明位置」问题一律走 `_api.declaration_view(at)`（唯一入口）**：产物记录的 `scope`/`scope_kind`
 是**分析作用域**（P1 公开面，语义不变），而"这条声明在哪声明 / 算不算文件域声明"要用派生视图：

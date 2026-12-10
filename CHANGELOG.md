@@ -117,6 +117,20 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `pyright --project pyrightconfig.strict.json` → 全仓 **0 errors / 0 warnings**（改动文件单独跑同为 0）。
 
 ### Fixed
+- **C 符号取名路径两处对齐（T4-D7 收口，2026-12-10）**：同一声明在
+  `[Rule.parser].register`（解析期符号，供 typedef/cast 判定）与
+  `[Rule.analyzer.c_symbol_collect]`（`c_symbols` 产物）各写一份"取名路径"，已漂移：
+  `Declaration` 3 条 vs 1 条、`ParamDecl` 4 条 vs 2 条 ⇒ 函数指针声明符的名字只进解析期、
+  不进语义产物。修法 = analyzer 两个站点补齐同一列表；同时修正
+  `collect_declarator_site` 的 kind 判定序（**typedef 先于函数标记**：
+  `typedef int (*fp)(int);` 曾被归成 `function`，与解析期条目序相反）。**判据（改前红）**：
+  新门禁 `tests/languages/c/test_c_symbol_name_paths.py` 报 Declaration/ParamDecl 两处不一致；
+  4 个嵌套声明符形态（`typedef int (*fp)(int)` / `int (*handler)(int)` /
+  `int (*(*f)(int))(char)` / `void g(int (*cb)(int))`）在 `c_symbols` 中**全缺**，修后全在且
+  kind 正确。**验证**：`tests/languages/c` **1238 passed**；`tests/engine/analyzer`
+  **394 passed**；C 进程内 A/B **0/14**；pyright 变更文件 0 errors。现状 `c_symbols` 无生产
+  检查消费 ⇒ 本轮无用户可见变化（产物补齐）。残余（触发式）：C 自建语义 API + parser
+  `register` 仍是两套实现，彻底单源要"只声明一次、另一侧引用"的机制（未做）。
 - **formatter 文本层接声明单源（T4-D5a 收口，2026-12-09）**：formatter 按行判断注释/指令，
   却把 Verilog 拼写写死在 **8 个文件 17 处**（`//`、`/* */`、`` `ifdef `` 等 47 个字符串
   常量），而语言包已在 `[comment].pairs` 与 `[macro_recognition]` 声明同一批事实（引擎

@@ -199,6 +199,11 @@ def collect_declarator_site(analyzer: Any, node: Node, config: dict) -> None:
       `typedef_marker`  整条声明子树内出现即 typedef（`keyword.typedef`）
       `function_marker` 声明项子树内出现即函数名（`FuncSuffix`）
       `kind` / `typedef_kind` / `function_kind`  三类 kind 取值
+
+    判定顺序 **typedef 先于函数标记**：`typedef int (*fp)(int);` 的声明项含
+    `FuncSuffix`（形参表），但 `fp` 是**类型名**不是函数名——与解析期
+    `[Rule.parser].register` 的条目序（typedef → function → variable）同序；
+    反序会把它归成 function（T4-D7 探针实测）。
     """
     items: list[Any]
     item_path = config.get("item_path")
@@ -224,10 +229,10 @@ def collect_declarator_site(analyzer: Any, node: Node, config: dict) -> None:
         if not names:
             continue
         fn_kind = config.get("function_kind", KIND_FUNCTION)
-        if fn_marker and _subtree_has(item, fn_marker):
-            kind = fn_kind
-        elif has_typedef:
+        if has_typedef:
             kind = config.get("typedef_kind", KIND_TYPEDEF)
+        elif fn_marker and _subtree_has(item, fn_marker):
+            kind = fn_kind
         else:
             kind = config.get("kind", KIND_VARIABLE)
         # `is_function`：声明符带函数标记（函数声明）**或**规则声明 kind 即函数（`FuncDef` 位）

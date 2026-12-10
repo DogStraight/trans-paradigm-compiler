@@ -28,12 +28,12 @@
 | D3 | 整型常量表达式求值 | 引擎 `[condition]` + `condition.py` | 包内 3 套 Python 求值器 | 真重复（算法） | 高 |
 | D5 | 格式化的注释/指令拼写与输入契约 | renderer 声明驱动（`comment_syntax`） | **D5a 已收敛**（17 处 → `syntax.py` 单源）；D5b ifdef 家族生产不可达 | 真重复（两套输入契约，剩 D5b） | 高·复现（D5b） |
 | D6 | 空体宏调用往返 | 无策略（默认 splice） | `macro_policy` Python 策略 | 单套实现·不可复用 | 高·复现 |
-| D7 | 符号声明 | `c_symbol_collect` + parser `register` | 引擎 `symbol_declare`（scope 推断） | 半重复（两套词汇） | 中 |
+| D7 | 符号声明 | `c_symbol_collect` + parser `register`（**取名路径已对齐 + 门禁**，2026-12-10） | 引擎 `symbol_declare`（scope 推断） | 半重复（路径漂移已收敛，剩"自建语义 API vs 引擎原语"） | 中（残余触发式） |
 | D8 | 解析期作用域声明 | `peek = { scope = "analyzer" }`（2026-12-09 起） | `[X.parser.peek] scope="analyzer"` 单源 | **已收敛**（C 改用 peek；parser 侧 scope 手抄删除） | — |
 | D9 | linter 检查挂载 | `[linter] macro_syntax`（2026-12-08 起） | `[linter]` 键（macro_hygiene/style_check） | **已收敛**（挂载协议统一：`[linter]` 检查族 → `linter.<检查名>`，能力面 `linter.rules`） | — |
 | D10 | 跨文件单元/定义索引 | 图只有 include 边、无定义索引 | `module_index` → 图 definitions + 检查直读 | 半重复（一个能力三条消费路径） | 中·探针 |
 
-## 真重复（D3、D5–D6；D2 已收敛）
+## 真重复（D3、D5(b)–D6；D2/D5(a)/D8/D9 已收敛）
 
 ### D2. 语言样式/页宽声明（**已收敛，2026-12-08**）
 - 现状：`[renderer].style` 是布局事实的**唯一来源**：`indent`（缩进）、`max_inline`
@@ -112,10 +112,18 @@
   `FuncDef` 两边一致（各 2 条）。
 - **现状消费面**：`c_symbols` / `declaration_view` 目前只被 C 包测试读，**没有生产检查消费**
   ⇒ 今天无用户可见误诊，但"两套路径必然再漂"的结构成立。
-- **方向（待拍板，2026-12-10）**：**A** analyzer 的 `name_path` 补齐成与 parser 同一列表
-  （2 个站点各一行 + "同规则两处路径集一致"门禁，0.5 轮）；**B** 只声明一次、另一侧引用
-  （仿 D8 `peek = { scope = "analyzer" }` 的跨段引用，机制新增，1 轮）；**C** 只登记差异
-  （不建议：漏收是缺陷，不是刻意差异）。
+- **2026-12-10 收口（作者选 A）**：analyzer 两个站点的 `name_path` 补齐为与 parser
+  `register` 同一列表（`Declaration` 3 条、`ParamDecl` 4 条），并修正
+  `collect_declarator_site` 的 kind 判定序（**typedef 先于函数标记**：`typedef int (*fp)(int);`
+  曾被归成 `function`，与解析期条目序相反）。门禁
+  `tests/languages/c/test_c_symbol_name_paths.py`（同规则两处路径集一致 + 4 个嵌套声明符
+  形态产物断言；改前红：门禁报 Declaration/ParamDecl 两处不一致、4 个形态全缺）。判据：
+  C **1238 passed**；`tests/engine/analyzer` **394 passed**；C 进程内 A/B **0/14**；
+  pyright 变更文件 0 errors。
+- **残余（触发式，未做）**：C 自建 `semantics/_api.py` + parser `register` 仍是两套实现
+  （对照引擎 `symbol_declare`）——彻底单源要 B 方向（仿 `peek` 的跨段引用）；触发 = 第三门
+  语言也要符号收集，或再出现第二处"两处路径"漂移。现状 `c_symbols` 无生产检查消费，
+  故本轮无用户可见变化。
 
 ### D8. 解析期作用域声明两套拼写（**已收敛，2026-12-09**）
 - 原状：V 用 `[X.parser.peek] scope="analyzer"` 单源（4 条）；C 手抄 parser+analyzer 两处

@@ -78,7 +78,14 @@ declarators = "$3"
 [Declaration.analyzer.c_symbol_collect]
 site = "declarator"
 item_path = "declarators.items"
-name_path = "declarator.direct.head.content"
+# 候选路径 = 声明符包装变体（普通 / 指针或函数指针嵌套两级）；与
+# [Declaration.parser].register 同一列表（T4-D7：漏抄会让函数指针声明符只进解析期符号、
+# 不进 c_symbols；一致性由 tests/languages/c/test_c_symbol_name_paths.py 门禁）。
+name_path = [
+    "declarator.direct.head.content",
+    "declarator.direct.head.inner.direct.head.content",
+    "declarator.direct.head.inner.direct.head.inner.direct.head.content",
+]
 typedef_marker = "keyword.typedef"
 function_marker = "FuncSuffix"
 kind = "variable"
@@ -506,8 +513,14 @@ declarator = "$2"
 # 形参名进所在作用域（函数作用域）——未署名形参 `declarator` 缺省，路径取空自动跳过。
 [ParamDecl.analyzer.c_symbol_collect]
 site = "declarator"
-# 候选路径同 FuncDef：普通形参 / 带前缀类型的包装规则（`TypedefDeclarator`）
-name_path = ["declarator.direct.head.content", "declarator.declarator.direct.head.content"]
+# 候选路径同 [ParamDecl.parser].register（4 条）：普通形参 / 带前缀类型的包装规则
+# （`TypedefDeclarator`）/ 两者的嵌套声明符（函数指针形参如 `int (*cb)(int)`）。
+name_path = [
+    "declarator.direct.head.content",
+    "declarator.declarator.direct.head.content",
+    "declarator.direct.head.inner.direct.head.content",
+    "declarator.declarator.direct.head.inner.direct.head.content",
+]
 kind = "variable"
 
 
