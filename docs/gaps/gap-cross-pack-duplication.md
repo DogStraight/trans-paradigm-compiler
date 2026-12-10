@@ -95,8 +95,27 @@
 - 引擎 `analyzer/primitives/_symbol.py:75`（`symbol_declare`；scope 带 `name_attr` 时推断 symbol，L31-46 注释明示"避免重复写两份"），Verilog 用；
   C 自建 `grammar/c/plugins/semantics/_api.py:149`（不报 E001、保留声明历史）+ parser `register`（`grammar/c/03_statements.toml:124`）。
 - C 同一符号在 parser/analyzer **各写一次**，键名不同（`name_paths` vs `name_path`），路径列表已不一致
-  （`grammar/c/01_declarations.toml:51` 的 3 条 vs `:78` 的 1 条）。
-- **方向**：引擎 symbol 原语加 site/多路径/历史/不报 E001 策略，C 回同一原语；否则至少加两处一致性门禁。
+  （`grammar/c/01_declarations.toml:51` 的 3 条 vs `:78` 的 1 条；`:493` 的 4 条 vs `:507` 的 2 条）。
+- **复现（2026-12-10 探针：parser 注册 vs `c_symbols` 产物）**：口径同
+  `tests/languages/c/conftest.py`（parse → `AnalysisTraversal(rules).analyze` →
+  `_api.product_from`），临时给 `parser.parser_core._ScopeStack.register` 加记录：
+
+  | 源码 | parser 注册 | analyzer 产物 |
+  |---|---|---|
+  | `typedef int (*fp)(int);` | `fp:typedef` | **空** |
+  | `int (*handler)(int);` | `handler:function` | **空** |
+  | `int (*(*f)(int))(char);` | `f:function` | **空** |
+  | `void g(int (*cb)(int)) {}` | `cb:variable` | **缺 cb** |
+  | `typedef unsigned long ulong;` / `void h(int x) {}` | 一致 | 一致 |
+
+  ⇒ 两处路径表已漂移，analyzer 侧**漏收**函数指针声明符（parser 的 `.inner.` 两条变体没抄过去）；
+  `FuncDef` 两边一致（各 2 条）。
+- **现状消费面**：`c_symbols` / `declaration_view` 目前只被 C 包测试读，**没有生产检查消费**
+  ⇒ 今天无用户可见误诊，但"两套路径必然再漂"的结构成立。
+- **方向（待拍板，2026-12-10）**：**A** analyzer 的 `name_path` 补齐成与 parser 同一列表
+  （2 个站点各一行 + "同规则两处路径集一致"门禁，0.5 轮）；**B** 只声明一次、另一侧引用
+  （仿 D8 `peek = { scope = "analyzer" }` 的跨段引用，机制新增，1 轮）；**C** 只登记差异
+  （不建议：漏收是缺陷，不是刻意差异）。
 
 ### D8. 解析期作用域声明两套拼写（**已收敛，2026-12-09**）
 - 原状：V 用 `[X.parser.peek] scope="analyzer"` 单源（4 条）；C 手抄 parser+analyzer 两处
