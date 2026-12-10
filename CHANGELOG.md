@@ -99,6 +99,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   **4680 passed / 7 skipped**；A/B verilog CLI 产物 **0/144**；`pyright` 改动文件 0 errors。
 
 ### Changed
+- **验证分层收紧（作者 2026-12-10）**：全量 `pytest tests` 不再默认在"跨子系统轮 / 里程碑"
+  跑——只在作者明确要求时跑；默认按影响面跑局部（受影响目录 + 受影响 `tests/policy`）。
+  单一来源 = `policy/collaboration.md`「任务循环」规则 3 与「证据族」；`AGENTS.md`、
+  `tests/README.md` 只同步指向性表述。CI 与发布收口仍全量（由作者发起）。
 - **linter 检查族挂载协议统一（T4-D9，2026-12-08）**：`[macro_syntax]` 原经
   `[preprocessor] macro_config` 读取——与 `[linter] macro_hygiene`/`style_check` 是**两套挂载协议**，
   且 C 包实际运行 linter 检查却没声明 `linter.rules`（能力门禁看不见）。修法 = 声明迁到
