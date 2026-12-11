@@ -36,21 +36,14 @@
 ## 真重复（D3、D5(b)–D6；D2/D5(a)/D8/D9 已收敛）
 
 ### D2. 语言样式/页宽声明（**已收敛，2026-12-08**）
-- 现状：`[renderer].style` 是布局事实的**唯一来源**：`indent`（缩进）、`max_inline`
-  （Doc IR 行内预算）、`line_width`（硬行宽）。formatter 与 linter ST003 共读
-  `renderer.style.line_width`；`[formatter.style]` 整段删除。
-- **两处死配置已修**（同一形状：读父表键）：
-  - `[formatter.style]`：`formatter/style.py` 按表键 `formatter.style` 读，内联表被展平
-    成点键 ⇒ `KeyError` → 永远取默认 4/100；
-  - `[formatter.wrap]`：`passes/wrap.py::_load_wrap_config` 同样读父表 ⇒ 惩罚参数从未生效。
-  两段声明值都恰好=代码默认，故长期未暴露。修法 = 逐点键读取。
-- **已定性**：`max_inline`（40，Doc IR 预算）与 `line_width`（100，硬折行）**不是同一真相**，
-  不合并；`indent` 与 `indent_width` 是同一真相 ⇒ 单一源。
-- 判据：临时包 `indent=2` + `line_width=60` ⇒ `format` 缩进 2、按 60 折行，且同包 ST003
-  也在 60（`tests/languages/verilog/test_formatter_config.py::test_style_single_source_drives_format`；
-  旧实现红：`assert 100 == 60` / 早前 `assert 4 == 2`）。
-- **类门禁**：`tests/policy/test_config_declaration_consumers.py` 对每个内置包断言"代码读取的
-  字面量键不得是被展平父表"（改前红 `formatter.wrap`，改后绿）。
+- `[renderer].style` 是布局事实唯一来源：`indent` / `max_inline`（Doc IR 预算）/ `line_width`
+  （硬行宽）；formatter 与 linter ST003 共读 `line_width`，`max_inline` 独立（不同真相）。
+- 两处死配置（读父表键 ⇒ 永远取默认，声明值恰好=默认故长期未暴露）：`[formatter.style]` 与
+  `[formatter.wrap]`，改逐点键读取。
+- 判据：临时包 `indent=2` + `line_width=60` ⇒ format 缩进 2/按 60 折行、同包 ST003 也 60
+  （`test_style_single_source_drives_format`；旧实现 `assert 100 == 60` 红）。
+- 类门禁：`tests/policy/test_config_declaration_consumers.py`（读展平父表即红，改前红
+  `formatter.wrap`）。
 
 ### D3. 整型常量表达式求值
 - 引擎：`preprocessor/condition.py` 声明驱动（算子/优先级/字面量由 `[condition]` 给），目前只接 C 的 `#if`。
@@ -82,7 +75,6 @@
   ```text
   // <tpc:directive:0>
   module m ();
-
       // <tpc:cond:0>
       wire [WIDTH - 1:0] b;
       // <tpc:cond:1>
@@ -155,19 +147,14 @@
   不再算两套拼写；删引擎 peek 支持会动 schema/测试/baseline，另立触发。
 
 ### D9. linter 检查挂载两套协议（**已收敛，2026-12-08**）
-- 原状：Verilog 走 `[linter]` 段（`macro_hygiene/style_check` → `linter.<检查名>`），
-  C 的 `[macro_syntax]` 却经 `[preprocessor] macro_config` 读取 ⇒ 两套挂载协议；
-  `core/engine_capabilities.py` 只把 `[linter]` 映射成 `linter.rules` ⇒ C 实际运行 linter
-  检查却不声明该能力（能力门禁看不见）。
-- 收敛：声明迁到 `[linter] macro_syntax = { file, section }`，`linter/macro_syntax.py` 按
-  `linter.macro_syntax` 读参数（`preprocessor/macro_shape.py` 不再持有该面）；C 补
-  `linter.rules.v1`。能力推导与既有门禁**自动**看见该检查，无需新机制。
-- 判据：同包副本删 `[linter]` 段（宏配置里的 `[macro_syntax]` 仍在）⇒ 不启用
-  （`tests/engine/linter/test_macro_syntax_checks.py::test_check_family_is_mounted_under_linter_section`）；
-  能力门禁改前红（C 缺 `linter.rules`）→ 改后绿。
-- 残余边界（接受，非重复）：**检查实现**仍在引擎侧（`macro_hygiene`/`style_check`/
-  `macro_syntax` 的 checker 是引擎代码）；语言包只能声明参数、不能提供自有 raw-source 检查。
-  触发 = 第二门语言需要自己的 linter 检查族时，把检查实现做成组件能力（与 `[analyzer] handlers` 同级）。
+- 原状：V 走 `[linter]` 段；C 的 `[macro_syntax]` 经 `[preprocessor] macro_config` 读 ⇒ 两套
+  挂载协议，且 C 实际运行检查却不声明 `linter.rules`（能力门禁看不见）。
+- 收敛：C 迁到 `[linter] macro_syntax = { file, section }`（`linter/macro_syntax.py` 按该键读），
+  补 `linter.rules.v1`；能力推导与既有门禁自动看见，无需新机制。
+- 判据：同包副本删 `[linter]` 段 ⇒ 检查不启用
+  （`test_check_family_is_mounted_under_linter_section`）；能力门禁改前红 → 改后绿。
+- 残余（接受，非重复）：checker 实现仍在引擎侧，语言包只能声明参数；触发 = 第二门语言要自有
+  检查族（把实现做成组件能力，与 `[analyzer] handlers` 同级）。
 
 ### D10. 跨文件单元/定义索引（边面已统一，定义面未统一）
 - 图已建但只从报告出口返回（`analyzer/checker.py:144/164`），postpass 仍拿裸 `module_index`（`:254`）；
