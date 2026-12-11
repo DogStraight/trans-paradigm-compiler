@@ -1,9 +1,9 @@
-<h1 align="center">
+<p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/wordmark-dark.svg">
     <img alt="TransParadigm (tpc)" src="docs/assets/wordmark-light.svg" width="392">
   </picture>
-</h1>
+</p>
 
 <!--
 Keywords: TOML grammar; configuration-driven pipeline; recursive descent + Pratt;
