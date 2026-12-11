@@ -75,9 +75,28 @@
   **未做（触发式）**：把条件分组也声明化（`[macro_recognition] conditional = [...]`）——
   `directive` 只声明"哪些名字是指令"，加分组键会让声明面多一层；触发 = 第二门语言需要
   formatter，或分组与声明漂移的真实现象出现。
-- **(b) 输入契约**：`tpc format` 顺序是 format → 指令行回插 → 注释/条件块还原（`pipeline/__init__.py:1028`），
-  formatter 收到的是 marker 注释文本。2026-11-27 spy 实测：生产管线里 `passes/ifdef.py:63` 收到 **0 条指令行**，
-  直调 `format_source(raw)`（仓内仅测试调用）收到 **3 条** ⇒ ifdef 家族在生产路径不可达，两套输入契约。
+- **(b) 输入契约**：`tpc format` 顺序是 format → 指令行回插 → 注释/条件块还原（`pipeline/__init__.py` 的
+  `_prepare_render_output`），formatter 收到的是 marker 注释文本。**2026-12-10 探针复测**（spy
+  `pipeline.format_generated` 的入参）：
+
+  ```text
+  // <tpc:directive:0>
+  module m ();
+
+      // <tpc:cond:0>
+      wire [WIDTH - 1:0] b;
+      // <tpc:cond:1>
+  endmodule
+  ```
+
+  生产入参 **0 条指令行**（`` `` 开头行），条件块被 marker 包住；还原后输出里未选中的分支
+  （`ifdef` 分支）逐字保留、选中分支（`else`）被格式化 ⇒ **同一 ifdef 的两个分支一边格式化、
+  一边原文**（示例输出：`a` 保留 2 空格 + `WIDTH-1:0`，`b` 变 4 空格 + `WIDTH - 1:0`）。
+  直调 `format_source(raw)` 同源输入则收到 **4 条指令行**（define/ifdef/else/endif），两分支
+  同规则格式化。⇒ ifdef 家族只在直调入口可达。
+  消费者面：`format_source` 仓内**无生产线调用**（`tpc format` 走 `run_pipeline_on_source` →
+  `format_generated`；直调者只有 `tests/fuzz`/`tests/edge`/语言包测试），其 docstring 里
+  "供 VS Code 插件 / CLI 使用"的 CLI 半句已失实。
 - **定性**：世界 A/B 本身已接受（`renderer/renderer_architecture.md`「世界 A/B 原语不互通」），但代价落成了"两套拼写 + 两套输入契约"；
   拼写面已收敛（(a)），输入契约面仍两套（(b)）。
 - **方向**：剩余 = 明确 `format_source` 与管线入口只留一个契约，或加"ifdef pass 收到 ≥1 指令行"门禁（(b) 待决策）。
