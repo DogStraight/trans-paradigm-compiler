@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="392" height="64" viewBox="0 0 392 64" role="img" aria-label="TransParadigm (tpc)">
+  <title>TransParadigm (tpc)</title>
+  <g fill="none" stroke="#4493f8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M6 20 L16 32 L6 44" stroke-width="3" opacity="0.45"/>
+    <path d="M18 18 L30 32 L18 46" stroke-width="4" opacity="0.7"/>
+    <path d="M32 16 L46 32 L32 48" stroke-width="5"/>
+  </g>
+  <text x="60" y="41" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
+        font-size="30" font-weight="700" letter-spacing="0.2" fill="#e6edf3">TransParadigm</text>
+  <rect x="318" y="18" width="56" height="28" rx="14" fill="none" stroke="#4493f8" stroke-width="1.5" opacity="0.9"/>
+  <text x="346" y="37" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
+        font-size="14" font-weight="600" fill="#4493f8">tpc</text>
+</svg>

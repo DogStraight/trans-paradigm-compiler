@@ -1,4 +1,9 @@
-# TransParadigm — configuration-driven language pipeline
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/wordmark-dark.svg">
+    <img alt="TransParadigm (tpc)" src="docs/assets/wordmark-light.svg" width="392">
+  </picture>
+</h1>
 
 <!--
 Keywords: TOML grammar; configuration-driven pipeline; recursive descent + Pratt;
@@ -7,9 +12,11 @@ compiler frontend; context-sensitive grammar; language workbench; DSL extension;
 model-friendly configuration; forkable pipeline
 -->
 
-![license](https://img.shields.io/badge/license-MIT-green)
-![python](https://img.shields.io/badge/python-3.11%2B-orange)
-![status](https://img.shields.io/badge/status-experimental-yellow)
+<p align="center">
+  <img alt="license: MIT" src="https://img.shields.io/badge/license-MIT-green">
+  <img alt="python 3.11+" src="https://img.shields.io/badge/python-3.11%2B-orange">
+  <img alt="status: experimental" src="https://img.shields.io/badge/status-experimental-yellow">
+</p>
 
 **A config-driven language pipeline: formatter, linter, checker, macro
 expander, and language extensions — all described in TOML files, none
