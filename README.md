@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/wordmark-dark.svg">
-    <img alt="TransParadigm (tpc)" src="docs/assets/wordmark-light.svg" width="392">
+    <img alt="TransParadigm (tpc)" src="docs/assets/wordmark-light.svg" width="372">
   </picture>
 </p>
 
