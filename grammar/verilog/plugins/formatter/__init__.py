@@ -295,9 +295,12 @@ def _split_port_close_line(line: str, port_tokens: set[str]) -> list[str]:
 
 
 def format_source(source: str, rules_dir: str, categories: list[dict] | None = None) -> str:
-    """一站式格式化入口：lex → 边界扫描 → pass 编排。
+    """一站式格式化**原始文件**：lex → 边界扫描 → 全部 pass（含 ifdef 家族）。
 
-    供外部调用（VS Code 插件 / CLI）使用。
+    这是"原始文件入口"：输入是裸 Verilog（可含 `` `define`` / `` `ifdef``）。管线
+    `format_generated` 走**另一条契约**（入参是渲染产物 + 整行 marker，预处理构造不可见，
+    ifdef 家族不参与）——边界见 `README.md`「两条入口的输入契约」。CLI `tpc format` 走
+    管线，不调用本函数。
     """
     from core.config_registry import ConfigRegistry
     ConfigRegistry.load_all(rules_dir, plugins_dir=os.path.join(rules_dir, "plugins"))

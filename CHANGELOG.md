@@ -117,6 +117,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `pyright --project pyrightconfig.strict.json` → 全仓 **0 errors / 0 warnings**（改动文件单独跑同为 0）。
 
 ### Fixed
+- **formatter 输入契约显式化（T4-D5b 收口，2026-12-10）**：同一 formatter 有两条入口、两种输入——
+  管线 `format_generated`（`tpc format`）拿到的是渲染产物 + **整行 marker**（`// <tpc:cond:N>`，
+  预处理构造不可见），故 `ifdef`/`ifdef_annotate` 在生产路径**设计上**不参与；`format_source`
+  才是原始文件入口（`ifdef` pass 收到 4 条指令行）。本轮**不改行为**：① 文档写清边界
+  （formatter README「两条入口的输入契约」）；② 修正 `format_source` docstring 失实的 "CLI"
+  半句（`tpc format` 走管线）；③ 补**输入侧**门禁
+  （`test_render_restore_boundary.py::test_production_formatter_input_has_no_directive_lines`，
+  输出侧 `test_condition_block_restored_text_verbatim` 原有）。**守卫证据**：把
+  `_prepare_render_output` 的 format 调到 restore 之后 ⇒ 新门禁红（入参出现 `ifdef`/`else`/
+  `endif`），还原后绿。**验证**：该文件 **9 passed**；`check_doc_refs` 全绿；台账 D5 关闭
+  （a 拼写单源 / b 两种操作 + 门禁）。残余（触发式）：删 ifdef/ifdef_annotate 家族需先证明
+  `format_source` 无外部消费者（仓内只有 tests/fuzz/edge 直调）。
 - **C 符号取名路径两处对齐（T4-D7 收口，2026-12-10）**：同一声明在
   `[Rule.parser].register`（解析期符号，供 typedef/cast 判定）与
   `[Rule.analyzer.c_symbol_collect]`（`c_symbols` 产物）各写一份"取名路径"，已漂移：

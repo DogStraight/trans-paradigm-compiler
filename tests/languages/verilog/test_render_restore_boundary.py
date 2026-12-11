@@ -19,6 +19,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))  # noqa: E402
 importlib.import_module("tests._bootstrap")  # 副作用导入（sys.path + UTF-8）
 
+import pipeline  # noqa: E402
 from pipeline import run_pipeline_on_source  # noqa: E402
 
 
@@ -150,6 +151,41 @@ _PORT_IFDEF_SRC = (
     ");\n"
     "endmodule\n"
 )
+
+
+def test_production_formatter_input_has_no_directive_lines(monkeypatch) -> None:
+    """不变式：管线在 restore **之前**格式化 ⇒ 生产入参只有 marker 注释、0 条指令行。
+
+    这是 D5b 的**输入侧**契约（输出侧由上面 ① 锁着）：`ifdef`/`define` 行到
+    formatter 时已被换成整行 marker 注释——`passes/ifdef.py` 家族在生产路径
+    **设计上**不参与，它们只服务 `format_source`（原始文件入口）。
+
+    破坏它会红的命令：把 `pipeline._prepare_render_output` 里的
+    `format_generated` 调到 `restore_all_comments` 之后（或改喂 `ctx.source`）
+    ⇒ 入参出现反引号指令行，本测试红（2026-12-10 重排实测红）。
+    """
+    captured: dict[str, str] = {}
+    orig = pipeline.format_generated
+
+    def spy(content, *args, **kwargs):
+        captured["input"] = content
+        return orig(content, *args, **kwargs)
+
+    monkeypatch.setattr(pipeline, "format_generated", spy)
+    out = _run(_IFDEF_SRC, True)
+
+    fed = captured["input"]
+    directive_lines = [ln for ln in fed.splitlines() if ln.lstrip().startswith("`")]
+    assert not directive_lines, (
+        "formatter 收到了预处理指令行（管线顺序被改成 restore 之后？）:\n"
+        + "\n".join(directive_lines)
+        + "\n--- 完整入参 ---\n"
+        + fed
+    )
+    # 反向确认：入参里确实有 marker（是"渲染产物 + 占位"，不是空串/原始源）
+    assert "<tpc:" in fed, fed
+    # 同一契约的两端：输出侧仍逐字还原（① 已锁，这里一并锚住）
+    assert "reg [31:0] IFPC [0:(2**`TH)-1];" in out, out
 
 
 def test_port_list_condition_block_keeps_source_order() -> None:

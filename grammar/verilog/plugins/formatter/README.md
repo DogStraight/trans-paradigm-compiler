@@ -81,6 +81,19 @@ pass 只消费它。注入面：`format_source` 与管线 `format_generated`（�
 门禁：`tests/languages/verilog/test_formatter_text_sources.py`（formatter 代码不得
 出现声明过的文本字面量；临时包改声明后行为必须跟随）。
 
+## 两条入口的输入契约（D5b，2026-12-10）
+
+| 入口 | 输入 | ifdef 家族 |
+|------|------|-----------|
+| `format_source(source, rules_dir)` | 原始 Verilog（可含 `` `define`` / `` `ifdef``） | 生效（全部 pass） |
+| 管线 `format_generated`（`tpc format`） | 渲染产物：预处理构造已换成**整行 marker 注释**（`// <tpc:cond:N>` 等） | **不参与（设计上）** |
+
+管线顺序 = keep_blank → **format** → 指令行回插 → 注释/条件块还原（`pipeline._prepare_render_output`）：
+formatter 跑在还原之前，还原的原文逐字落回、不再过 formatter（2026-09-17 darkriscv 误解析回归）。
+所以管线入参**没有指令行**——`ifdef`/`ifdef_annotate` 只服务原始文件入口。门禁：
+`tests/languages/verilog/test_render_restore_boundary.py::test_production_formatter_input_has_no_directive_lines`
+（输入侧）+ `test_condition_block_restored_text_verbatim`（输出侧）。
+
 ## 边界扫描（boundary.py）
 
 token 流单次遍历 → 每行 LineContext：scope 栈/块头块尾/ifdef 分支/单语句头/

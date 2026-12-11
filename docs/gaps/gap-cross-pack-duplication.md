@@ -26,7 +26,7 @@
 |---|---|---|---|---|---|
 | D2 | 语言样式/页宽 | renderer `[style]` 单套 | renderer `[style]`（indent / line_width / max_inline）；formatter 与 ST003 共读 line_width | **已收敛**（两处死配置修复；indent/line_width 单一源；max_inline 独立） | — |
 | D3 | 整型常量表达式求值 | 引擎 `[condition]` + `condition.py` | 包内 3 套 Python 求值器 | 真重复（算法） | 高 |
-| D5 | 格式化的注释/指令拼写与输入契约 | renderer 声明驱动（`comment_syntax`） | **D5a 已收敛**（17 处 → `syntax.py` 单源）；D5b ifdef 家族生产不可达 | 真重复（两套输入契约，剩 D5b） | 高·复现（D5b） |
+| D5 | 格式化的注释/指令拼写与输入契约 | renderer 声明驱动（`comment_syntax`） | **已收敛**：a 拼写单源（`syntax.py`）/ b 两条入口 = 两种操作 + 门禁 | 真重复（旧状：两套拼写 + 两套契约） | — |
 | D6 | 空体宏调用往返 | 无策略（默认 splice） | `macro_policy` Python 策略 | 单套实现·不可复用 | 高·复现 |
 | D7 | 符号声明 | `c_symbol_collect` + parser `register`（**取名路径已对齐 + 门禁**，2026-12-10） | 引擎 `symbol_declare`（scope 推断） | 半重复（路径漂移已收敛，剩"自建语义 API vs 引擎原语"） | 中（残余触发式） |
 | D8 | 解析期作用域声明 | `peek = { scope = "analyzer" }`（2026-12-09 起） | `[X.parser.peek] scope="analyzer"` 单源 | **已收敛**（C 改用 peek；parser 侧 scope 手抄删除） | — |
@@ -68,30 +68,21 @@
   **未做（触发式）**：把条件分组也声明化（`[macro_recognition] conditional = [...]`）——
   `directive` 只声明"哪些名字是指令"，加分组键会让声明面多一层；触发 = 第二门语言需要
   formatter，或分组与声明漂移的真实现象出现。
-- **(b) 输入契约**：`tpc format` 顺序是 format → 指令行回插 → 注释/条件块还原（`pipeline/__init__.py` 的
-  `_prepare_render_output`），formatter 收到的是 marker 注释文本。**2026-12-10 探针复测**（spy
-  `pipeline.format_generated` 的入参）：
-
-  ```text
-  // <tpc:directive:0>
-  module m ();
-      // <tpc:cond:0>
-      wire [WIDTH - 1:0] b;
-      // <tpc:cond:1>
-  endmodule
-  ```
-
-  生产入参 **0 条指令行**（`` `` 开头行），条件块被 marker 包住；还原后输出里未选中的分支
-  （`ifdef` 分支）逐字保留、选中分支（`else`）被格式化 ⇒ **同一 ifdef 的两个分支一边格式化、
-  一边原文**（示例输出：`a` 保留 2 空格 + `WIDTH-1:0`，`b` 变 4 空格 + `WIDTH - 1:0`）。
-  直调 `format_source(raw)` 同源输入则收到 **4 条指令行**（define/ifdef/else/endif），两分支
-  同规则格式化。⇒ ifdef 家族只在直调入口可达。
-  消费者面：`format_source` 仓内**无生产线调用**（`tpc format` 走 `run_pipeline_on_source` →
-  `format_generated`；直调者只有 `tests/fuzz`/`tests/edge`/语言包测试），其 docstring 里
-  "供 VS Code 插件 / CLI 使用"的 CLI 半句已失实。
-- **定性**：世界 A/B 本身已接受（`renderer/renderer_architecture.md`「世界 A/B 原语不互通」），但代价落成了"两套拼写 + 两套输入契约"；
-  拼写面已收敛（(a)），输入契约面仍两套（(b)）。
-- **方向**：剩余 = 明确 `format_source` 与管线入口只留一个契约，或加"ifdef pass 收到 ≥1 指令行"门禁（(b) 待决策）。
+- **(b) 输入契约（已收敛，2026-12-10，作者选 A）**：管线顺序 = format → 指令行回插 →
+  注释/条件块还原（`pipeline._prepare_render_output`），formatter 入参是**整行 marker**
+  （`// <tpc:directive:0>` / `// <tpc:cond:0>`）。2026-12-10 探针：生产入参 **0 条指令行**；
+  还原后未选中分支逐字保留、选中分支被格式化 ⇒ 同一 ifdef 两分支一边格式化一边原文
+  （`a` 2 空格 `WIDTH-1:0` vs `b` 4 空格 `WIDTH - 1:0`）。直调 `format_source(raw)`
+  则收到 **4 条**指令行、两分支同规则 ⇒ **两条入口 = 两种操作**（原始文件 / 渲染产物），
+  ifdef 家族只服务前者。
+  收敛 = 文档写清边界（formatter README「两条入口的输入契约」）+ 修正 `format_source`
+  docstring 失实的 "CLI" 半句 + **输入侧门禁**
+  （`test_render_restore_boundary.py::test_production_formatter_input_has_no_directive_lines`；
+  重排 format 顺序即红，输出侧 `test_condition_block_restored_text_verbatim` 原有）。
+  **未做（触发式）**：删 ifdef/ifdef_annotate 家族（单一语义）——需先证明 `format_source`
+  无外部消费者（仓内只有 tests/fuzz/edge 直调）；触发 = 确认无外部使用或编辑器集成分离。
+- **定性**：世界 A/B 已接受（`renderer/renderer_architecture.md`）；拼写面已收敛（(a)），
+  输入契约面 = 两种操作（(b) 已显式化 + 门禁）。
 
 ### D6. 空体宏调用往返
 - 唯一实现是 Verilog `grammar/verilog/plugins/macro_policy/_policy.py:22`（能力入口，按 rules_dir 隔离）；C 无该能力 → 默认 splice。
