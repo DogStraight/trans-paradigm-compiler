@@ -7,7 +7,16 @@ on:
     # ci_rehearsal 验证（2026-11-12 实测：两个 release push 的 CI test 矩阵被
     # xdist worker 超时挂起 6h 后取消，发布因此少了远程复核）。
     tags: ["v*"]
+    # 纯文档改动不跑 6 个 job 的全量矩阵 —— 但**不能等于不检查**：文档面由
+    # docs.yml 接管（policy 门禁 + tests/policy），两边 paths 互补。
+    # 2026-12-11 立：README/字标这类改动此前要烧 3 OS×2 Python 的全量回归。
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
   pull_request:
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
   workflow_dispatch:   # 手动触发（验证 CI 修复/重跑，不必造 push）
 
 jobs:

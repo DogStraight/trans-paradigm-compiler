@@ -1,0 +1,50 @@
+name: Docs
+
+# 文档面专用工作流（2026-12-11 立）。
+#
+# 为什么单独一条：ci.yml 对 push 加了 paths-ignore（**.md / docs/**），纯文档改动
+# 不再烧 6 个 job 的全量矩阵。但文档不是"不用检查"——README 的 demo 块、文档调用点、
+# 技能与 --help 的一致性、规划文档行数预算都在 tests/policy 与 policy/check_*.py 里。
+# 这里跑的就是那批，一条 ubuntu job，几十秒。
+
+on:
+  push:
+    branches: [main, master, dev, feature]
+    paths:
+      - "**.md"
+      - "docs/**"
+  pull_request:
+    paths:
+      - "**.md"
+      - "docs/**"
+  workflow_dispatch:
+
+jobs:
+  docs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+
+      - name: Install package (editable + test deps)
+        shell: bash
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[test]"
+
+      - name: Policy gates (doc-facing)
+        shell: bash
+        run: |
+          python policy/check_doc_refs.py --strict-input
+          python policy/check_doc_symbols.py
+          python policy/check_skill_help.py
+          python policy/check_readme_demo.py
+
+      - name: Policy test suite (budget / single-truth / demo / skill)
+        shell: bash
+        run: python -m pytest tests/policy -q

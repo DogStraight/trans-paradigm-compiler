@@ -413,7 +413,8 @@ with a coverage gate, a wheel-install smoke test, pyright strict (no
 unused/dead-code diagnostics), an edge-corpus gate, a fuzz-smoke job, and every
 policy gate — the gate table, with what each one protects, is owned by
 [policy/README.md](./policy/README.md). Matrix: Python 3.11/3.12/3.13 ×
-Windows/Ubuntu.
+Windows/Ubuntu. A docs-only change skips that matrix and runs the policy suite
+alone ([.github/workflows/docs.yml](./.github/workflows/docs.yml)).
 
 ## Contributing
 
