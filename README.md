@@ -29,6 +29,25 @@ problem is closed, and *attached as language-pack plugins* where it is open.
 comes out — input and result side by side. The
 [demo block](#the-core-idea-three-zones) below is that expansion, verbatim.
 
+## Table of contents
+
+- [The core idea: three zones](#the-core-idea-three-zones)
+- [Why / when not to use](#why--when-not-to-use)
+- [Quick start](#quick-start)
+- [Example: a Verilog type extension](#example-a-verilog-type-extension)
+- [C language pack](#c-language-pack)
+- [Second language: c4](#second-language-c4)
+- [Language rules in TOML](#language-rules-in-toml)
+- [Documentation](#documentation)
+- [Project structure](#project-structure)
+- [Verification](#verification)
+- [Contributing](#contributing)
+- [Status](#status)
+- [Known limitations](#known-limitations)
+- [License](#license)
+- [Attribution](#attribution)
+- [README provenance](#readme-provenance)
+
 ## The core idea: three zones
 
 The pipeline is cut by one question — **how stable is the object being described?**
@@ -111,22 +130,6 @@ recording at the top of this page is the same run.
 
 `slave : invert master` needs no output line either — it is resolved during the same
 expansion (`invert` = same ports, directions reversed), so it leaves no trace.
-
-## Table of contents
-
-- [The core idea: three zones](#the-core-idea-three-zones)
-- [Why / when not to use](#why--when-not-to-use)
-- [Quick start](#quick-start)
-- [Example: a Verilog type extension](#example-a-verilog-type-extension)
-- [Second language: c4](#second-language-c4)
-- [Language rules in TOML](#language-rules-in-toml)
-- [Documentation](#documentation)
-- [Project structure](#project-structure)
-- [Verification](#verification)
-- [Contributing](#contributing)
-- [Status](#status)
-- [Known limitations](#known-limitations)
-- [License](#license)
 
 ## Why / when not to use
 
@@ -403,17 +406,17 @@ identically to a serial run.
 
 Every CI step can also be rehearsed locally in one command —
 `python tools/ci_rehearsal.py` (main regression + coverage, shuffled-order
-smoke, both policy gates, pyright strict, edge corpus, fuzz smoke, CLI, and the
+smoke, every policy gate, pyright strict, edge corpus, fuzz smoke, CLI, and the
 wheel-install smoke). It reports **PASS / FAIL / INCOMPLETE** and deliberately
 refuses to call a gate green when it could not run it: a skipped gate is not a
 passing gate.
 
 CI ([.github/workflows/ci.yml](./.github/workflows/ci.yml)) runs the full suite
-with a coverage gate, a wheel-install smoke test, plus policy gates
-(`check_hardcode` — language knowledge stays out of engine code; `check_doc_refs`
-— doc ↔ code references stay valid; pyright strict — no unused/dead-code
-diagnostics), an edge-corpus gate, and a fuzz-smoke job, on
-Python 3.11/3.12/3.13 × Windows/Ubuntu.
+with a coverage gate, a wheel-install smoke test, pyright strict (no
+unused/dead-code diagnostics), an edge-corpus gate, a fuzz-smoke job, and every
+policy gate — the gate table, with what each one protects, is owned by
+[policy/README.md](./policy/README.md). Matrix: Python 3.11/3.12/3.13 ×
+Windows/Ubuntu.
 
 ## Contributing
 
