@@ -177,24 +177,19 @@ Requirements: Python 3.11+ (zero runtime dependencies).
 git clone https://github.com/DogStraight/trans-paradigm-compiler && cd trans-paradigm-compiler
 pip install -e ".[test]"     # editable install + test deps
 
-tpc --version                # print version (single source: pyproject.toml + core/__init__.py)
-tpc format input.v           # format a Verilog file (stdout)
-tpc format input.v --fidelity keep_blank   # keep source blank lines
+tpc --version                # version (single source: pyproject.toml + core/__init__.py)
+tpc format input.v           # format a file (stdout)
 tpc lint input.v             # pre-parse token lint (exit 1 on diagnostics)
-tpc lint src/                # batch: recurse directory (languages table extensions)
-tpc lint input.v --json      # LSP-compatible JSON diagnostics
-tpc check input.v            # cross-file semantic check (syntax then semantic stages)
-tpc check src/               # batch: recurse directory, one shared check run
-tpc check input.v --json     # machine-readable diagnostics (code/severity/range)
-tpc check input.v --html report.html   # human-readable HTML report
-tpc check a.v b.v           # multi-entry check (multi-root dependency forest)
-tpc check input.v --tree    # print the file→file dependency graph as a text tree
-tpc check main.c --include . --tree   # 按扩展名选语言包（C 走 grammar/c，出 include 边）
-tpc trace input.v --html trace.html     # pipeline unit trace as HTML
-tpc expand input.v           # expand macros + transform (per [commands].expand)
-tpc expand main.c            # same command, C pack（format/expand/trace 均按扩展名选包）
-tpc config dump              # show every config key's source (file + section)
+tpc check input.v            # syntax stage, then semantic analysis
+tpc expand input.v           # macro expansion + transform
+tpc config dump              # where each config key comes from (file + section)
 ```
+
+The command surface is owned by [`skills/tpc/SKILL.md`](./skills/tpc/SKILL.md) — every
+subcommand, flag and caveat, kept in lock-step with `--help` by a gate. Language
+packs are chosen by file extension, so the same commands work on `main.c`. Read on
+for the flags that change semantics: batch mode (`src/`), `--json`, `--tree`,
+`--html`, `--include`, and `--fidelity keep_blank`.
 
 `tpc check` runs the syntax stage first, then semantic analysis (scopes,
 symbols, cross-file module checks); diagnostics carry stable codes, indexed
@@ -226,10 +221,12 @@ Style entry points:
   read by the formatter and linter ST003).
 - **Where does this config value come from?** — `tpc config dump`.
 
-Python API 参考：各模块用法见就近 docstring（main.py / pipeline / 各子包 README）。
-同文件**增量重解析**是库级 API（`parser/incremental.py::incremental_reparse`，
-复用 `Parser.parse_fragment`）——只覆盖解析层（单文件、片段级、判不准回退全量），
-跨文件语义失效传播仍是 v0.2；边界见 [gap-incremental-parse.md](./docs/gaps/gap-incremental-parse.md)。
+Python API: usage lives in each module's docstring (`main.py`, `pipeline/`, the
+per-subsystem READMEs). In-file **incremental re-parse** is a library API
+(`parser/incremental.py::incremental_reparse`, reusing `Parser.parse_fragment`) —
+parse layer only (single file, fragment-level, falls back to a full parse when it
+cannot be sure); cross-file semantic invalidation is still v0.2. Boundaries:
+[gap-incremental-parse.md](./docs/gaps/gap-incremental-parse.md).
 
 ## Example: a Verilog type extension
 
@@ -464,6 +461,11 @@ Summary:
   analyzer/checker.py::ProjectChecker.)
 - **No SystemVerilog** (`interface`, `class`, `always_ff`, assertions,
   `package`, UVM are out of scope; core + plugin increments is a roadmap item).
+  The boundary is explained rather than silent where the pack declares one: a
+  SystemVerilog construct maps to a named diagnostic that says which standard it
+  comes from and what the 2005 equivalent looks like (`unsupported-sv-construct`,
+  declared per pack in `token.toml` — `logic` / `always_ff` / `always_comb` /
+  `always_latch` today).
 - **Elaboration is per-project, not full-design** — no elaboration-time
   generate semantics beyond the built-in branch evaluator, no numerical width
   propagation, no CDC.
